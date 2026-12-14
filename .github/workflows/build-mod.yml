@@ -150,8 +150,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG_NAME="v1.5.0"
-          TITLE="Cozmetics v1.5.0 Multi-Version Release"
+          TAG_NAME="v2.0.0"
+          TITLE="Cozmetics v2.0.0 Multi-Version Release"
 
           echo "Publishing JARs to release $TAG_NAME..."
 

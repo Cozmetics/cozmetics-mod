@@ -41,6 +41,7 @@ public class CosmeticsScreen extends Screen {
 	private final Screen parent;
 
 	private EquippedCosmeticListWidget listWidget;
+	private int lastCosmeticRevision = -1;
 
 	// 3D Orbital Rotation (Yaw + Pitch) and Zoom
 	private float previewRotationYaw = 0.0f;
@@ -116,7 +117,11 @@ public class CosmeticsScreen extends Screen {
 		);
 		this.listWidget.setDimensionsAndPosition(rightPanelWidth, listHeight, rightPanelX, listTop);
 		addDrawableChild(this.listWidget);
+		this.lastCosmeticRevision = ClientCosmeticManager.getInstance().getRevision();
 		this.listWidget.refresh();
+		if (ClientCosmeticManager.getInstance().hasPendingEquipped()) {
+			ClientCosmeticManager.getInstance().restoreSavedAndRebakeAsync();
+		}
 
 		// 3. Action Buttons at bottom of panel: [ Browse Catalog ] and [ Done ]
 		ButtonWidget catalogBtn = ButtonWidget.builder(Text.literal("§e★ Browse Catalog"), btn -> openCatalog())
@@ -159,6 +164,14 @@ public class CosmeticsScreen extends Screen {
 
 	@Override
 	public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+		int currentRevision = ClientCosmeticManager.getInstance().getRevision();
+		if (currentRevision != this.lastCosmeticRevision) {
+			this.lastCosmeticRevision = currentRevision;
+			if (this.listWidget != null) {
+				this.listWidget.refresh();
+			}
+		}
+
 		// 1. Dark ambient background tint
 		context.fill(0, 0, this.width, this.height, 0xEE111115);
 
@@ -207,9 +220,13 @@ public class CosmeticsScreen extends Screen {
 			int rightPanelX = this.previewRight + 10;
 			int rightPanelWidth = this.width - rightPanelX - 14;
 			int centerY = (this.previewTop + this.previewBottom) / 2 - 12;
-			context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§7No cosmetics equipped"), rightPanelX + rightPanelWidth / 2, centerY, 0xFFAAAAAA);
-			context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§8Items will appear here"), rightPanelX + rightPanelWidth / 2, centerY + 14, 0xFF666666);
-			context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§8when equipped from your account"), rightPanelX + rightPanelWidth / 2, centerY + 26, 0xFF555555);
+			if (ClientCosmeticManager.getInstance().hasPendingEquipped()) {
+				context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§eRestoring equipped cosmetics..."), rightPanelX + rightPanelWidth / 2, centerY, 0xFFFFDD66);
+			} else {
+				context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§7No cosmetics equipped"), rightPanelX + rightPanelWidth / 2, centerY, 0xFFAAAAAA);
+				context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§8Items will appear here"), rightPanelX + rightPanelWidth / 2, centerY + 14, 0xFF666666);
+				context.drawCenteredTextWithShadow(this.textRenderer, Text.literal("§8when equipped from your account"), rightPanelX + rightPanelWidth / 2, centerY + 26, 0xFF555555);
+			}
 		}
 	}
 

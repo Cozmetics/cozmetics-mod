@@ -334,4 +334,48 @@ public class CosmeticsEngineTest {
 		assertFalse(bounds.isDefault());
 	}
 	//?}
+
+	@Test
+	void testClientCosmeticPersistenceAcrossEmptyStartupRegistry(@TempDir Path tempDir) {
+		Path configPath = tempDir.resolve("cozmetics.json");
+
+		// Simulate previous session saving one shown cosmetic (BACK) and one hidden cosmetic (HEADWEAR)
+		CosmeticConfig initial = CosmeticConfig.createDefault();
+		initial.equipped.put(CosmeticCategory.BACK.name(), "cozmetics:tails");
+		initial.equipped.put(CosmeticCategory.HEADWEAR.name(), "cozmetics:deamon_knight_healmet");
+		initial.hiddenCosmetics.add("cozmetics:deamon_knight_healmet");
+		initial.save(configPath);
+
+		// Registry starts empty on launch
+		CosmeticRegistry.clear();
+		var manager = new io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager(configPath);
+		assertTrue(manager.hasPendingEquipped());
+		assertTrue(manager.isCosmeticEquipped(Identifier.of("cozmetics:tails")));
+		assertTrue(manager.isCosmeticEquipped(Identifier.of("cozmetics:deamon_knight_healmet")));
+
+		// Saving while pending items haven't loaded yet must NOT wipe saved equipment
+		manager.save();
+		CosmeticConfig afterSave = CosmeticConfig.load(configPath);
+		assertEquals("cozmetics:tails", afterSave.equipped.get(CosmeticCategory.BACK.name()));
+		assertEquals("cozmetics:deamon_knight_healmet", afterSave.equipped.get(CosmeticCategory.HEADWEAR.name()));
+
+		// Once packages finish loading, pending entries promote and preserve visibility state
+		Cosmetic tails = CosmeticDefinition.builder(Identifier.of("cozmetics:tails"), CosmeticCategory.BACK, "Tails")
+				.model(Identifier.of("cozmetics:tails"))
+				.texture(Identifier.of("cozmetics:tails"))
+				.build();
+		Cosmetic helmet = CosmeticDefinition.builder(Identifier.of("cozmetics:deamon_knight_healmet"), CosmeticCategory.HEADWEAR, "Helmet")
+				.model(Identifier.of("cozmetics:deamon_knight_healmet"))
+				.texture(Identifier.of("cozmetics:deamon_knight_healmet"))
+				.build();
+
+		manager.onCosmeticLoaded(tails);
+		manager.onCosmeticLoaded(helmet);
+
+		assertFalse(manager.hasPendingEquipped());
+		assertEquals(tails, manager.getEquipped(CosmeticCategory.BACK));
+		assertEquals(helmet, manager.getEquipped(CosmeticCategory.HEADWEAR));
+		assertTrue(manager.isCosmeticVisible(tails));
+		assertFalse(manager.isCosmeticVisible(helmet));
+	}
 }

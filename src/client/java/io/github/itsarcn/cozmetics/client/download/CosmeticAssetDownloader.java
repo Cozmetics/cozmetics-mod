@@ -7,6 +7,7 @@ import io.github.itsarcn.cozmetics.client.pack.CosmeticPackageLoader;
 import io.github.itsarcn.cozmetics.client.texture.CosmeticTextureManager;
 import io.github.itsarcn.cozmetics.client.texture.ImageFormat;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
+import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
 import net.minecraft.util.Identifier;
 
@@ -135,6 +136,34 @@ public class CosmeticAssetDownloader {
 			} catch (Exception e) {
 				Cozmetics.LOGGER.error("Failed to download and load package for '{}'", id, e);
 				throw new RuntimeException(e);
+			}
+		}, this.executor);
+
+		activePackageDownloads.put(id, future);
+		future.whenComplete((res, ex) -> activePackageDownloads.remove(id));
+		return future;
+	}
+
+	/**
+	 * Loads a cosmetic directly from an already-extracted local cache directory on the downloader executor.
+	 */
+	public CompletableFuture<Cosmetic> loadExtractedAsync(Identifier id, String name, CosmeticCategory category) {
+		CompletableFuture<Cosmetic> ongoing = activePackageDownloads.get(id);
+		if (ongoing != null && !ongoing.isDone()) {
+			return ongoing;
+		}
+
+		Path extractedDir = cacheManager.getExtractedPackageDir(id);
+		if (!Files.exists(extractedDir.resolve("manifest.json"))) {
+			return CompletableFuture.completedFuture(null);
+		}
+
+		CompletableFuture<Cosmetic> future = CompletableFuture.supplyAsync(() -> {
+			try {
+				return CosmeticPackageLoader.loadFromExtracted(extractedDir, name, category);
+			} catch (Exception e) {
+				Cozmetics.LOGGER.warn("Failed to load cached cosmetic '{}': {}", id, e.getMessage());
+				return null;
 			}
 		}, this.executor);
 

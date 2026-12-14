@@ -1,13 +1,19 @@
 package io.github.itsarcn.cozmetics.client.cosmetic;
 
 import io.github.itsarcn.cozmetics.Cozmetics;
+import io.github.itsarcn.cozmetics.cache.CosmeticCacheManager;
+import io.github.itsarcn.cozmetics.catalog.CatalogItem;
+import io.github.itsarcn.cozmetics.client.catalog.CosmeticCatalogManager;
 import io.github.itsarcn.cozmetics.client.config.CosmeticConfig;
+import io.github.itsarcn.cozmetics.client.download.CosmeticAssetDownloader;
+import io.github.itsarcn.cozmetics.client.render.dynamic.GeckoLibDynamicBakeHelper;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.util.Identifier;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -22,26 +28,46 @@ import java.util.*;
  * during rendering without altering equipped data.
  */
 public class ClientCosmeticManager {
-	private static final ClientCosmeticManager INSTANCE = new ClientCosmeticManager();
+	private static final ClientCosmeticManager INSTANCE = new ClientCosmeticManager(resolveDefaultConfigFile());
 	private final Path configFile;
 	private final Map<CosmeticCategory, Cosmetic> equippedCosmetics = new EnumMap<>(CosmeticCategory.class);
+	private final Map<CosmeticCategory, Identifier> pendingEquipped = new EnumMap<>(CosmeticCategory.class);
 	private final Set<Identifier> hiddenCosmetics = new HashSet<>();
 	private final Map<CosmeticCategory, Boolean> categoryVisibility = new EnumMap<>(CosmeticCategory.class);
+	private volatile int revision = 0;
 
-	private ClientCosmeticManager() {
-		this.configFile = FabricLoader.getInstance().getConfigDir().resolve("cozmetics.json");
+	public ClientCosmeticManager(Path configFile) {
+		this.configFile = configFile;
 		reload();
+	}
+
+	private static Path resolveDefaultConfigFile() {
+		try {
+			return FabricLoader.getInstance().getConfigDir().resolve("cozmetics.json");
+		} catch (Throwable t) {
+			return Path.of("build/tmp/cozmetics-config/cozmetics.json");
+		}
 	}
 
 	public static ClientCosmeticManager getInstance() {
 		return INSTANCE;
 	}
 
+	public int getRevision() {
+		return this.revision;
+	}
+
+	public synchronized boolean hasPendingEquipped() {
+		return !this.pendingEquipped.isEmpty();
+	}
+
 	/**
-	 * Reloads preferences from disk, validating equipped cosmetics against the registry.
+	 * Reloads preferences from disk, restoring registered cosmetics immediately
+	 * and keeping unloaded cosmetic IDs in pendingEquipped until their packages load.
 	 */
 	public synchronized void reload() {
 		this.equippedCosmetics.clear();
+		this.pendingEquipped.clear();
 		this.categoryVisibility.clear();
 		this.hiddenCosmetics.clear();
 
@@ -66,7 +92,7 @@ public class ClientCosmeticManager {
 			this.categoryVisibility.put(category, visible);
 		}
 
-		// Restore equipped cosmetics
+		// Restore equipped cosmetics (keep unloaded IDs as pending so they aren't lost)
 		for (Map.Entry<String, String> entry : config.equipped.entrySet()) {
 			try {
 				CosmeticCategory category = CosmeticCategory.valueOf(entry.getKey());
@@ -79,21 +105,30 @@ public class ClientCosmeticManager {
 					Cosmetic cosmetic = cosmeticOpt.get();
 					if (cosmetic.getCategory() == category) {
 						this.equippedCosmetics.put(category, cosmetic);
+					} else {
+						this.pendingEquipped.put(cosmetic.getCategory(), id);
 					}
 				} else {
-					Cozmetics.LOGGER.warn("Saved cosmetic ID '{}' not found in registry; skipping.", id);
+					this.pendingEquipped.put(category, id);
 				}
 			} catch (Exception e) {
 				Cozmetics.LOGGER.warn("Invalid config entry: {} -> {}", entry.getKey(), entry.getValue(), e);
 			}
 		}
+		this.revision++;
 	}
 
 	/**
-	 * Persists current equipped cosmetics and visibility preferences to disk.
+	 * Persists current equipped cosmetics (including still-loading pending entries)
+	 * and visibility preferences to disk.
 	 */
 	public synchronized void save() {
 		CosmeticConfig config = new CosmeticConfig();
+		for (Map.Entry<CosmeticCategory, Identifier> entry : this.pendingEquipped.entrySet()) {
+			if (entry.getKey().isEnabled() && entry.getValue() != null) {
+				config.equipped.put(entry.getKey().name(), entry.getValue().toString());
+			}
+		}
 		for (Map.Entry<CosmeticCategory, Cosmetic> entry : this.equippedCosmetics.entrySet()) {
 			if (entry.getKey().isEnabled() && entry.getValue() != null) {
 				config.equipped.put(entry.getKey().name(), entry.getValue().getId().toString());
@@ -110,6 +145,105 @@ public class ClientCosmeticManager {
 		config.save(this.configFile);
 	}
 
+	/**
+	 * Called when a dynamic cosmetic package finishes loading and registering.
+	 * Promotes any matching pending equipped entry without altering visibility toggles.
+	 */
+	public synchronized void onCosmeticLoaded(Cosmetic cosmetic) {
+		if (cosmetic == null || !cosmetic.getCategory().isEnabled()) {
+			return;
+		}
+		if (this.pendingEquipped.isEmpty()) {
+			return;
+		}
+
+		Identifier id = cosmetic.getId();
+		boolean matched = false;
+		boolean categoryChanged = false;
+		Iterator<Map.Entry<CosmeticCategory, Identifier>> it = this.pendingEquipped.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<CosmeticCategory, Identifier> entry = it.next();
+			if (id.equals(entry.getValue())) {
+				if (entry.getKey() != cosmetic.getCategory()) {
+					categoryChanged = true;
+				}
+				it.remove();
+				matched = true;
+			}
+		}
+
+		if (matched) {
+			this.equippedCosmetics.put(cosmetic.getCategory(), cosmetic);
+			this.revision++;
+			if (categoryChanged) {
+				save();
+			}
+			Cozmetics.LOGGER.info("Restored equipped cosmetic '{}' in category {}", id, cosmetic.getCategory());
+		}
+	}
+
+	/**
+	 * Loads any saved pending equipped cosmetics from disk cache or remote catalog,
+	 * and re-bakes any registered cosmetics whose GeckoLib models were cleared (e.g. resource reload).
+	 */
+	public void restoreSavedAndRebakeAsync() {
+		CosmeticCatalogManager catalogManager = CosmeticCatalogManager.getInstance();
+		CosmeticAssetDownloader downloader = CosmeticAssetDownloader.getInstance();
+		CosmeticCacheManager cacheManager = CosmeticCacheManager.getInstance();
+
+		// 1. Re-bake any already-registered cosmetics if GeckoLib cache was reset (e.g. initial load / F3+T)
+		for (Cosmetic c : CosmeticRegistry.getAll()) {
+			if (!GeckoLibDynamicBakeHelper.hasBakedModel(c.getModelPath())) {
+				Optional<CatalogItem> itemOpt = catalogManager.getItem(c.getId());
+				if (itemOpt.isPresent()) {
+					downloader.downloadAndLoadPackageAsync(itemOpt.get());
+				} else {
+					downloader.loadExtractedAsync(c.getId(), c.getName(), c.getCategory());
+				}
+			}
+		}
+
+		// 2. Restore any pending equipped items saved in config
+		Map<CosmeticCategory, Identifier> pendingSnapshot;
+		synchronized (this) {
+			if (this.pendingEquipped.isEmpty()) {
+				return;
+			}
+			pendingSnapshot = new EnumMap<>(this.pendingEquipped);
+		}
+
+		for (Map.Entry<CosmeticCategory, Identifier> entry : pendingSnapshot.entrySet()) {
+			CosmeticCategory category = entry.getKey();
+			Identifier id = entry.getValue();
+
+			Optional<Cosmetic> existing = CosmeticRegistry.get(id);
+			if (existing.isPresent() && GeckoLibDynamicBakeHelper.hasBakedModel(existing.get().getModelPath())) {
+				onCosmeticLoaded(existing.get());
+				continue;
+			}
+
+			Optional<CatalogItem> itemOpt = catalogManager.getItem(id);
+			if (itemOpt.isPresent()) {
+				downloader.downloadAndLoadPackageAsync(itemOpt.get()).thenAccept(this::onCosmeticLoaded);
+			} else {
+				Path extractedDir = cacheManager.getExtractedPackageDir(id);
+				if (Files.exists(extractedDir.resolve("manifest.json"))) {
+					String fallbackName = formatFallbackName(id);
+					downloader.loadExtractedAsync(id, fallbackName, category).thenAccept(this::onCosmeticLoaded);
+				}
+			}
+		}
+	}
+
+	private static String formatFallbackName(Identifier id) {
+		String path = id.getPath();
+		int slash = path.lastIndexOf('/');
+		if (slash >= 0 && slash + 1 < path.length()) {
+			path = path.substring(slash + 1);
+		}
+		return path.replace('_', ' ');
+	}
+
 	public synchronized boolean isCosmeticVisible(Identifier id) {
 		return !this.hiddenCosmetics.contains(id);
 	}
@@ -124,6 +258,7 @@ public class ClientCosmeticManager {
 		} else {
 			this.hiddenCosmetics.add(id);
 		}
+		this.revision++;
 		save();
 	}
 
@@ -133,6 +268,7 @@ public class ClientCosmeticManager {
 
 	public synchronized void showAll() {
 		this.hiddenCosmetics.clear();
+		this.revision++;
 		save();
 	}
 
@@ -140,6 +276,10 @@ public class ClientCosmeticManager {
 		for (Cosmetic c : getAllEquipped()) {
 			this.hiddenCosmetics.add(c.getId());
 		}
+		for (Identifier pendingId : this.pendingEquipped.values()) {
+			this.hiddenCosmetics.add(pendingId);
+		}
+		this.revision++;
 		save();
 	}
 
@@ -157,6 +297,12 @@ public class ClientCosmeticManager {
 				this.hiddenCosmetics.add(c.getId());
 			}
 		}
+		for (Identifier pendingId : this.pendingEquipped.values()) {
+			if (!pendingId.equals(id)) {
+				this.hiddenCosmetics.add(pendingId);
+			}
+		}
+		this.revision++;
 		save();
 	}
 
@@ -175,28 +321,50 @@ public class ClientCosmeticManager {
 		for (Cosmetic c : this.equippedCosmetics.values()) {
 			if (c != null && c.getId().equals(id)) return true;
 		}
+		for (Identifier pendingId : this.pendingEquipped.values()) {
+			if (id.equals(pendingId)) return true;
+		}
 		return false;
 	}
 
 	public synchronized void equip(Identifier id, CosmeticCategory category) {
+		if (id == null) {
+			return;
+		}
 		Cosmetic c = CosmeticRegistry.get(id).orElse(null);
 		if (c != null) {
 			equip(c);
+		} else if (category != null && category.isEnabled()) {
+			this.equippedCosmetics.remove(category);
+			this.pendingEquipped.put(category, id);
+			this.hiddenCosmetics.remove(id);
+			this.revision++;
+			save();
+			restoreSavedAndRebakeAsync();
 		}
 	}
 
 	public synchronized void equip(Cosmetic cosmetic) {
 		if (cosmetic != null && cosmetic.getCategory().isEnabled()) {
+			this.pendingEquipped.remove(cosmetic.getCategory());
 			this.equippedCosmetics.put(cosmetic.getCategory(), cosmetic);
 			this.hiddenCosmetics.remove(cosmetic.getId());
+			this.revision++;
 			save();
 		}
 	}
 
 	public synchronized void unequip(CosmeticCategory category) {
 		Cosmetic removed = this.equippedCosmetics.remove(category);
+		Identifier removedPending = this.pendingEquipped.remove(category);
 		if (removed != null) {
 			this.hiddenCosmetics.remove(removed.getId());
+		}
+		if (removedPending != null) {
+			this.hiddenCosmetics.remove(removedPending);
+		}
+		if (removed != null || removedPending != null) {
+			this.revision++;
 			save();
 		}
 	}
@@ -206,7 +374,7 @@ public class ClientCosmeticManager {
 	}
 
 	public synchronized boolean hasEquipped(CosmeticCategory category) {
-		return this.equippedCosmetics.containsKey(category);
+		return this.equippedCosmetics.containsKey(category) || this.pendingEquipped.containsKey(category);
 	}
 
 	public synchronized boolean isCategoryVisible(CosmeticCategory category) {
@@ -216,6 +384,7 @@ public class ClientCosmeticManager {
 	public synchronized void setCategoryVisible(CosmeticCategory category, boolean visible) {
 		if (category.isEnabled()) {
 			this.categoryVisibility.put(category, visible);
+			this.revision++;
 			save();
 		}
 	}

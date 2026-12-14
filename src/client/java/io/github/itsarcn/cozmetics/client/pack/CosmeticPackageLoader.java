@@ -3,6 +3,7 @@ package io.github.itsarcn.cozmetics.client.pack;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.itsarcn.cozmetics.Cozmetics;
+import io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager;
 import io.github.itsarcn.cozmetics.client.render.dynamic.GeckoLibDynamicBakeHelper;
 import io.github.itsarcn.cozmetics.client.texture.CosmeticTextureManager;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
@@ -11,6 +12,7 @@ import io.github.itsarcn.cozmetics.cosmetic.CosmeticDefinition;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageManifest;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -134,25 +136,21 @@ public final class CosmeticPackageLoader {
 			Cozmetics.LOGGER.warn("Could not register texture for '{}': {}", id, t.getMessage());
 		}
 
-		// Load and adapt model
+		// Load and parse model JSONs on caller thread
 		String modelFileName = modelFile.getFileName().toString().toLowerCase();
-		if (modelFileName.endsWith(".json")) {
-			// Bedrock geometry JSON
-			JsonObject geoJson = JsonParser.parseString(Files.readString(modelFile, StandardCharsets.UTF_8)).getAsJsonObject();
-			GeckoLibDynamicBakeHelper.bakeModel(id, geoJson);
-
-			if (manifest.animationPath() != null) {
-				Path animFile = extractedDir.resolve(manifest.animationPath());
-				if (Files.exists(animFile)) {
-					JsonObject animJson = JsonParser.parseString(Files.readString(animFile, StandardCharsets.UTF_8)).getAsJsonObject();
-					GeckoLibDynamicBakeHelper.bakeAnimations(id, animJson);
-				}
-			}
-		} else {
+		if (!modelFileName.endsWith(".json")) {
 			throw new UnsupportedOperationException("Unsupported 3D model format: " + modelFileName);
 		}
+		JsonObject geoJson = JsonParser.parseString(Files.readString(modelFile, StandardCharsets.UTF_8)).getAsJsonObject();
+		JsonObject animJson = null;
+		if (manifest.animationPath() != null) {
+			Path animFile = extractedDir.resolve(manifest.animationPath());
+			if (Files.exists(animFile)) {
+				animJson = JsonParser.parseString(Files.readString(animFile, StandardCharsets.UTF_8)).getAsJsonObject();
+			}
+		}
 
-		// Build and register definition
+		// Build definition
 		CosmeticDefinition.Builder builder = CosmeticDefinition.builder(id, category, name)
 				.model(id)
 				.texture(id)
@@ -165,7 +163,31 @@ public final class CosmeticPackageLoader {
 		}
 
 		CosmeticDefinition def = builder.build();
-		CosmeticRegistry.register(def);
+		JsonObject finalAnimJson = animJson;
+
+		// Bake GeckoLib geometry/animations and register atomically on the render thread when active
+		Runnable registerAction = () -> {
+			GeckoLibDynamicBakeHelper.bakeModel(id, geoJson);
+			if (finalAnimJson != null) {
+				GeckoLibDynamicBakeHelper.bakeAnimations(id, finalAnimJson);
+			}
+			CosmeticRegistry.register(def);
+			try {
+				ClientCosmeticManager.getInstance().onCosmeticLoaded(def);
+			} catch (Throwable ignored) {
+			}
+		};
+
+		MinecraftClient client = null;
+		try {
+			client = MinecraftClient.getInstance();
+		} catch (Throwable ignored) {
+		}
+		if (client != null && !client.isOnThread()) {
+			client.submit(registerAction).get(15, java.util.concurrent.TimeUnit.SECONDS);
+		} else {
+			registerAction.run();
+		}
 
 		Cozmetics.LOGGER.info("Successfully loaded and registered cosmetic '{}' ({}) from package", id, name);
 		return def;

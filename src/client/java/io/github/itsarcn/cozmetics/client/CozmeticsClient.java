@@ -1,13 +1,16 @@
 package io.github.itsarcn.cozmetics.client;
 
 import io.github.itsarcn.cozmetics.Cozmetics;
+import io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager;
 import io.github.itsarcn.cozmetics.client.gui.CosmeticsScreen;
 import io.github.itsarcn.cozmetics.client.render.CosmeticFeatureRenderer;
 import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.GameMenuScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -28,8 +31,29 @@ public class CozmeticsClient implements ClientModInitializer {
 			}
 		});
 
-		// Trigger non-blocking asynchronous catalogue sync on client startup
-		HttpCosmeticsClient.getInstance().syncCatalogue();
+		// Load saved cosmetic preferences early so pending equipped IDs are preserved immediately
+		ClientCosmeticManager.getInstance();
+
+		// Trigger non-blocking asynchronous catalogue sync on client startup, then restore any uncached equipped items
+		HttpCosmeticsClient.getInstance().syncCatalogue().whenComplete((count, ex) -> {
+			MinecraftClient mc = MinecraftClient.getInstance();
+			if (mc != null && mc.getOverlay() == null) {
+				ClientCosmeticManager.getInstance().restoreSavedAndRebakeAsync();
+			}
+		});
+
+		// Restore saved cosmetics and re-bake dynamic models once initial resource load (or F3+T reload) finishes
+		final boolean[] overlayWasActive = {false};
+		final boolean[] initialRestoreTriggered = {false};
+		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.getOverlay() != null) {
+				overlayWasActive[0] = true;
+			} else if (!initialRestoreTriggered[0] || overlayWasActive[0]) {
+				initialRestoreTriggered[0] = true;
+				overlayWasActive[0] = false;
+				ClientCosmeticManager.getInstance().restoreSavedAndRebakeAsync();
+			}
+		});
 
 		// Add "Cozmetics" button dynamically in the pause menu (GameMenuScreen) and title screen (TitleScreen)
 		ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {

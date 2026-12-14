@@ -36,6 +36,24 @@ public final class GeckoLibDynamicBakeHelper {
 
 	private GeckoLibDynamicBakeHelper() {}
 
+	public static boolean hasBakedModel(Identifier modelId) {
+		try {
+			//? if =1.21.11 {
+			return GeckoLibResources.getBakedModels() != null
+					&& GeckoLibResources.getBakedModels().cache() != null
+					&& GeckoLibResources.getBakedModels().cache().containsKey(modelId);
+			//?} else if <=1.21.10 && >=1.21.5 {
+			/*return GeckoLibResources.getBakedModels() != null
+					&& GeckoLibResources.getBakedModels().containsKey(modelId);*/
+			//?} else if <=1.21.4 {
+			/*return GeckoLibCache.getBakedModels() != null
+					&& GeckoLibCache.getBakedModels().containsKey(modelId);*/
+			//?}
+		} catch (Throwable t) {
+			return false;
+		}
+	}
+
 	public static void bakeModel(Identifier modelId, JsonObject geometryJson) {
 		try {
 			//? if =1.21.11 {

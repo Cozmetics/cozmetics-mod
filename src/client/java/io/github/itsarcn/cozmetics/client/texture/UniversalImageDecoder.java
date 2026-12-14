@@ -8,6 +8,8 @@ import org.w3c.dom.Node;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.spi.IIORegistry;
+import javax.imageio.spi.ImageReaderSpi;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.awt.*;
@@ -19,6 +21,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Supplier;
 
 /**
  * Universal Image and Texture Decoder for Cozmetics.
@@ -39,7 +42,38 @@ public final class UniversalImageDecoder {
 	public static final int MAX_FRAMES = 256;
 	public static final long MAX_PIXELS_TOTAL = 4096L * 4096L * 4L; // ~64MB uncompressed max
 
+	static {
+		// Ensure TwelveMonkeys SPIs are discovered even when ServiceLoader fails under Fabric KnotClassLoader (e.g. Android)
+		try {
+			ImageIO.scanForPlugins();
+		} catch (Throwable ignored) {
+		}
+		registerSpi(com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi::new);
+		registerSpi(com.twelvemonkeys.imageio.plugins.bmp.BMPImageReaderSpi::new);
+		registerSpi(com.twelvemonkeys.imageio.plugins.tiff.TIFFImageReaderSpi::new);
+	}
+
 	private UniversalImageDecoder() {}
+
+	private static void registerSpi(Supplier<ImageReaderSpi> spiFactory) {
+		try {
+			IIORegistry.getDefaultInstance().registerServiceProvider(spiFactory.get());
+		} catch (Throwable ignored) {
+		}
+	}
+
+	private static ImageReader createFallbackReader(ImageFormat format) {
+		try {
+			return switch (format) {
+				case WEBP, ANIMATED_WEBP -> new com.twelvemonkeys.imageio.plugins.webp.WebPImageReaderSpi().createReaderInstance();
+				case BMP -> new com.twelvemonkeys.imageio.plugins.bmp.BMPImageReaderSpi().createReaderInstance();
+				case TIFF -> new com.twelvemonkeys.imageio.plugins.tiff.TIFFImageReaderSpi().createReaderInstance();
+				default -> null;
+			};
+		} catch (Throwable ignored) {
+			return null;
+		}
+	}
 
 	/**
 	 * Decodes an image from an InputStream.
@@ -97,9 +131,10 @@ public final class UniversalImageDecoder {
 		// ImageIO / TwelveMonkeys fallback (covers TIFF and exotic PNG/JPEG/BMP)
 		try (ImageInputStream in = new MemoryCacheImageInputStream(new ByteArrayInputStream(data))) {
 			Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
-			if (readers.hasNext()) {
-				ImageReader reader = readers.next();
+			ImageReader reader = readers.hasNext() ? readers.next() : createFallbackReader(format);
+			if (reader != null) {
 				try {
+					in.seek(0);
 					reader.setInput(in, true, true);
 					BufferedImage bi = reader.read(0);
 					if (bi != null && validateDimensions(bi.getWidth(), bi.getHeight(), sourceName)) {
@@ -128,13 +163,14 @@ public final class UniversalImageDecoder {
 				readers = ImageIO.getImageReaders(in);
 			}
 
-			if (!readers.hasNext()) {
+			ImageReader reader = readers.hasNext() ? readers.next() : createFallbackReader(ImageFormat.WEBP);
+			if (reader == null) {
 				Cozmetics.LOGGER.warn("WebP ImageReader SPI not registered for '{}'", sourceName);
 				return createPlaceholder(format);
 			}
 
-			ImageReader reader = readers.next();
 			try {
+				in.seek(0);
 				reader.setInput(in);
 				int numFrames = reader.getNumImages(true);
 				if (numFrames <= 0) {

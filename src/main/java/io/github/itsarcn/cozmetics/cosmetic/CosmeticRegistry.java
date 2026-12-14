@@ -18,7 +18,7 @@ public final class CosmeticRegistry {
 	 *
 	 * @throws IllegalArgumentException if the cosmetic belongs to a disabled category
 	 */
-	public static <T extends Cosmetic> T register(T cosmetic) {
+	public static synchronized <T extends Cosmetic> T register(T cosmetic) {
 		if (!cosmetic.getCategory().isEnabled()) {
 			throw new IllegalArgumentException("Cannot register cosmetic for disabled category: " + cosmetic.getCategory());
 		}
@@ -29,14 +29,14 @@ public final class CosmeticRegistry {
 	/**
 	 * Retrieves a cosmetic by its unique identifier.
 	 */
-	public static Optional<Cosmetic> get(Identifier id) {
+	public static synchronized Optional<Cosmetic> get(Identifier id) {
 		return Optional.ofNullable(COSMETICS.get(id));
 	}
 
 	/**
 	 * Retrieves all registered cosmetics within a given category.
 	 */
-	public static List<Cosmetic> getByCategory(CosmeticCategory category) {
+	public static synchronized List<Cosmetic> getByCategory(CosmeticCategory category) {
 		List<Cosmetic> result = new ArrayList<>();
 		for (Cosmetic cosmetic : COSMETICS.values()) {
 			if (cosmetic.getCategory() == category) {
@@ -49,14 +49,14 @@ public final class CosmeticRegistry {
 	/**
 	 * Retrieves all registered cosmetics across all categories.
 	 */
-	public static Collection<Cosmetic> getAll() {
-		return Collections.unmodifiableCollection(COSMETICS.values());
+	public static synchronized Collection<Cosmetic> getAll() {
+		return Collections.unmodifiableList(new ArrayList<>(COSMETICS.values()));
 	}
 
 	/**
 	 * Clears all registered cosmetics. Useful for tests and reloading catalogues.
 	 */
-	public static void clear() {
+	public static synchronized void clear() {
 		COSMETICS.clear();
 	}
 
