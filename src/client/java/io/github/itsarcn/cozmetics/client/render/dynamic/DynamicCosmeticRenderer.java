@@ -67,7 +67,7 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;*/
 		float rawOffsetZ = this.cosmetic.getTransform().translateZ();
 		float customOffsetZ = (Math.abs(rawOffsetZ) > 0.0F && Math.abs(rawOffsetZ) <= 1.5F) ? rawOffsetZ * 16.0F : rawOffsetZ;
 		boolean isFloating = this.cosmetic.getTransform().floating();
-		float hoverBobY = isFloating ? (float) Math.sin((System.currentTimeMillis() % 6283L) / 1000.0 * 2.2) * 0.65F : 0.0F;
+		float hoverBobY = isFloating ? (float) Math.sin(((System.currentTimeMillis() % 2800L) / 2800.0) * (Math.PI * 2.0)) * 0.65F : 0.0F;
 		BakedGeoModel bakedModel = getGeoModel().getBakedModel(getGeoModel().getModelResource(this.animatable));
 
 		if (bakedModel != null) {
@@ -275,7 +275,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 		float rawOffsetZ = this.cosmetic.getTransform().translateZ();
 		float customOffsetZ = (Math.abs(rawOffsetZ) > 0.0F && Math.abs(rawOffsetZ) <= 1.5F) ? rawOffsetZ * 16.0F : rawOffsetZ;
 		boolean isFloating = this.cosmetic.getTransform().floating();
-		float hoverBobY = isFloating ? (float) Math.sin((System.currentTimeMillis() % 6283L) / 1000.0 * 2.2) * 0.65F : 0.0F;
+		float hoverBobY = isFloating ? (float) Math.sin(((System.currentTimeMillis() % 2800L) / 2800.0) * (Math.PI * 2.0)) * 0.65F : 0.0F;
 
 		boolean isIsolated = playerState instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState;
 
