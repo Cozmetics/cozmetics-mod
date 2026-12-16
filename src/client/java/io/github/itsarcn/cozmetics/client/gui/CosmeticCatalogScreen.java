@@ -174,6 +174,15 @@ public class CosmeticCatalogScreen extends Screen {
 				.build();
 		addDrawableChild(refreshBtn);
 
+		ButtonWidget othersBtn = ButtonWidget.builder(
+				Text.literal(getOthersToggleLabel()),
+				btn -> {
+					ClientCosmeticManager.getInstance().toggleShowOtherPlayers();
+					btn.setMessage(Text.literal(getOthersToggleLabel()));
+				}
+		).dimensions(margin + 172, footerY, 96, 20).build();
+		addDrawableChild(othersBtn);
+
 		// Action button on bottom right: Equip / Unequip selected cosmetic
 		ButtonWidget actionBtn = ButtonWidget.builder(
 				Text.literal(getSelectedActionLabel()),
@@ -191,6 +200,10 @@ public class CosmeticCatalogScreen extends Screen {
 		} else if (this.catalogManager.getCachedItems().isEmpty()) {
 			refreshCatalog();
 		}
+	}
+
+	private String getOthersToggleLabel() {
+		return ClientCosmeticManager.getInstance().isShowOtherPlayers() ? "Others: §aON" : "Others: §cOFF";
 	}
 
 	private String getSelectedActionLabel() {
@@ -544,11 +557,10 @@ public class CosmeticCatalogScreen extends Screen {
 
 		public class Entry extends AlwaysSelectedEntryListWidget.Entry<Entry> {
 			private final CatalogItem item;
+			private boolean thumbnailRequested = false;
 
 			public Entry(CatalogItem item) {
 				this.item = item;
-				// Pull static/rendered thumbnail from backend
-				assetDownloader.loadThumbnailAsync(item);
 			}
 
 			public CatalogItem getItem() {
@@ -594,7 +606,12 @@ public class CosmeticCatalogScreen extends Screen {
 				drawStroke(context, thumbX, thumbY, thumbSize, thumbSize, isEquipped ? 0x8844FF44 : (isSelected ? 0x8866AACC : 0x44888888));
 
 				Identifier thumbId = Identifier.of(this.item.id().getNamespace(), "textures/thumbnails/" + this.item.id().getPath());
-				if (CosmeticTextureManager.getInstance().hasTexture(thumbId)) {
+				boolean hasThumb = CosmeticTextureManager.getInstance().hasTexture(thumbId);
+				if (!hasThumb && !this.thumbnailRequested) {
+					this.thumbnailRequested = true;
+					assetDownloader.loadThumbnailAsync(this.item);
+				}
+				if (hasThumb) {
 					Identifier activeThumb = CosmeticTextureManager.getInstance().getTexturePath(thumbId, System.currentTimeMillis());
 					//? if >=1.21.10 {
 					context.drawTexture(

@@ -45,6 +45,8 @@ public class CozmeticsClient implements ClientModInitializer {
 		// Restore saved cosmetics and re-bake dynamic models once initial resource load (or F3+T reload) finishes
 		final boolean[] overlayWasActive = {false};
 		final boolean[] initialRestoreTriggered = {false};
+		final java.util.UUID[] activeWorldPlayerUuid = {null};
+		final long[] lastNearbySyncMs = {0L};
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.getOverlay() != null) {
 				overlayWasActive[0] = true;
@@ -52,6 +54,36 @@ public class CozmeticsClient implements ClientModInitializer {
 				initialRestoreTriggered[0] = true;
 				overlayWasActive[0] = false;
 				ClientCosmeticManager.getInstance().restoreSavedAndRebakeAsync();
+			}
+
+			// Sync local equipped cosmetics once per world join + batch-fetch nearby players every 10s
+			if (client.world == null || client.player == null) {
+				if (activeWorldPlayerUuid[0] != null) {
+					activeWorldPlayerUuid[0] = null;
+					io.github.itsarcn.cozmetics.client.cosmetic.PlayerCosmeticTracker.getInstance().clearAll();
+				}
+			} else {
+				java.util.UUID localUuid = client.player.getUuid();
+				if (!localUuid.equals(activeWorldPlayerUuid[0])) {
+					activeWorldPlayerUuid[0] = localUuid;
+					ClientCosmeticManager.getInstance().syncLocalEquippedToRemoteAsync();
+				}
+
+				long now = System.currentTimeMillis();
+				if (ClientCosmeticManager.getInstance().isShowOtherPlayers() && (now - lastNearbySyncMs[0]) >= 10_000L) {
+					lastNearbySyncMs[0] = now;
+					double range = ClientCosmeticManager.getInstance().getRemoteMaxDistance() + 16.0;
+					double maxSq = range * range;
+					java.util.List<java.util.UUID> nearby = new java.util.ArrayList<>();
+					for (var p : client.world.getPlayers()) {
+						if (p != null && p != client.player && p.squaredDistanceTo(client.player) <= maxSq) {
+							nearby.add(p.getUuid());
+						}
+					}
+					if (!nearby.isEmpty()) {
+						io.github.itsarcn.cozmetics.client.cosmetic.PlayerCosmeticTracker.getInstance().syncNearbyPlayers(nearby);
+					}
+				}
 			}
 		});
 

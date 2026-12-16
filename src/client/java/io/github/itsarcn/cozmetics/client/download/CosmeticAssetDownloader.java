@@ -9,6 +9,7 @@ import io.github.itsarcn.cozmetics.client.texture.ImageFormat;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
+import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
 import net.minecraft.util.Identifier;
 
 import java.io.IOException;
@@ -91,8 +92,13 @@ public class CosmeticAssetDownloader {
 
 				Path zipPath = cacheManager.getPackageFile(id);
 
-				// 2. Check if package zip already exists in local packages cache
-				if (!Files.exists(zipPath)) {
+				// 2. Check if package zip is missing or stale relative to remote SHA-256 hash
+				boolean needsDownload = !Files.exists(zipPath);
+				if (!needsDownload && item.hash() != null && !item.hash().isBlank()) {
+					String localHash = CosmeticPackageValidator.computeSha256(zipPath);
+					needsDownload = !localHash.equalsIgnoreCase(item.hash().trim());
+				}
+				if (needsDownload) {
 					if (item.packageUrl() == null || item.packageUrl().isBlank()) {
 						throw new IllegalStateException("No package URL or local package found for cosmetic " + id);
 					}

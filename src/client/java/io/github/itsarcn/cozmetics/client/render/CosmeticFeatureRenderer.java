@@ -43,12 +43,27 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
 
 		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
 		UUID playerUuid = null;
+		net.minecraft.entity.Entity targetEntity = null;
 		if (mc != null && mc.player != null && state.id == mc.player.getId()) {
 			playerUuid = mc.player.getUuid();
+			targetEntity = mc.player;
 		} else if (mc != null && mc.world != null) {
-			net.minecraft.entity.Entity entity = mc.world.getEntityById(state.id);
-			if (entity != null) {
-				playerUuid = entity.getUuid();
+			targetEntity = mc.world.getEntityById(state.id);
+			if (targetEntity != null) {
+				playerUuid = targetEntity.getUuid();
+			}
+		}
+
+		boolean isLocalPlayer = (playerUuid == null) || (mc != null && mc.player != null && playerUuid.equals(mc.player.getUuid()));
+		if (!isLocalPlayer) {
+			if (!manager.isShowOtherPlayers()) {
+				return;
+			}
+			if (mc != null && mc.player != null && targetEntity != null) {
+				double maxDist = manager.getRemoteMaxDistance();
+				if (targetEntity.squaredDistanceTo(mc.player) > maxDist * maxDist) {
+					return;
+				}
 			}
 		}
 
@@ -63,7 +78,6 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<PlayerEntityRenderS
 			}
 
 			// Local client item-level visibility toggle
-			boolean isLocalPlayer = (playerUuid == null) || (mc != null && mc.player != null && playerUuid.equals(mc.player.getUuid()));
 			if (isLocalPlayer) {
 				if (!manager.isCosmeticVisible(equipped.getId())) {
 					continue;
@@ -106,6 +120,20 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<AbstractClientPlaye
 		PlayerEntityModel<AbstractClientPlayerEntity> playerModel = this.getContextModel();
 		UUID playerUuid = player.getUuid();
 
+		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+		boolean isLocalPlayer = (mc != null && mc.player != null && playerUuid.equals(mc.player.getUuid()));
+		if (!isLocalPlayer) {
+			if (!manager.isShowOtherPlayers()) {
+				return;
+			}
+			if (mc != null && mc.player != null) {
+				double maxDist = manager.getRemoteMaxDistance();
+				if (player.squaredDistanceTo(mc.player) > maxDist * maxDist) {
+					return;
+				}
+			}
+		}
+
 		for (CosmeticCategory category : CosmeticCategory.values()) {
 			if (!category.isEnabled()) {
 				continue;
@@ -118,8 +146,6 @@ public class CosmeticFeatureRenderer extends FeatureRenderer<AbstractClientPlaye
 				continue;
 			}
 
-			net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
-			boolean isLocalPlayer = (mc != null && mc.player != null && playerUuid.equals(mc.player.getUuid()));
 			if (isLocalPlayer) {
 				if (!manager.isCosmeticVisible(equipped.getId())) {
 					continue;

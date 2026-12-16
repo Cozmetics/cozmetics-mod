@@ -150,15 +150,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          TAG_NAME="v2.0.0"
-          TITLE="Cozmetics v2.0.0 Multi-Version Release"
+          RAW_VERSION=$(grep -E '^version=' gradle.properties | head -n1 | cut -d'=' -f2 | tr -d '[:space:]')
+          MOD_VERSION=$(echo "$RAW_VERSION" | sed -E 's/^([0-9]+\.[0-9]+).*/\1/')
+          TAG_NAME="v${MOD_VERSION}"
+          TITLE="Cozmetics Version ${MOD_VERSION}"
 
-          echo "Publishing JARs to release $TAG_NAME..."
+          NOTES_FILE=""
+          if [ -f "release-notes/${MOD_VERSION}.md" ]; then
+            NOTES_FILE="release-notes/${MOD_VERSION}.md"
+          elif [ -f "release-notes/v${MOD_VERSION}.md" ]; then
+            NOTES_FILE="release-notes/v${MOD_VERSION}.md"
+          fi
+
+          echo "Publishing JARs to release $TAG_NAME ($TITLE)..."
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" dist/*.jar --clobber
+            if [ -n "$NOTES_FILE" ]; then
+              gh release edit "$TAG_NAME" --title "$TITLE" --notes-file "$NOTES_FILE"
+            fi
           else
-            gh release create "$TAG_NAME" dist/*.jar \
-              --title "$TITLE" \
-              --notes "Automated multi-version release build for Cozmetics."
+            if [ -n "$NOTES_FILE" ]; then
+              gh release create "$TAG_NAME" dist/*.jar \
+                --title "$TITLE" \
+                --notes-file "$NOTES_FILE"
+            else
+              gh release create "$TAG_NAME" dist/*.jar \
+                --title "$TITLE" \
+                --notes "Automated release build for Cozmetics Version ${MOD_VERSION}."
+            fi
           fi

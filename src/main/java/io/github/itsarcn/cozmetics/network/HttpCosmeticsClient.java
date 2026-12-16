@@ -174,18 +174,33 @@ public class HttpCosmeticsClient {
 		HttpRequest request = HttpRequest.newBuilder()
 				.uri(URI.create(baseUrl + "/mod/catalogue"))
 				.header("Accept", "application/json")
+				.header("Accept-Encoding", "gzip")
 				.timeout(Duration.ofSeconds(15))
 				.GET()
 				.build();
 
-		return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+		return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofByteArray())
 				.thenApply(response -> {
 					if (response.statusCode() != 200) {
 						Cozmetics.LOGGER.warn("Catalogue sync returned HTTP {}", response.statusCode());
 						return 0;
 					}
 
-					JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+					String bodyStr;
+					boolean isGzip = response.headers().firstValue("Content-Encoding")
+							.map(v -> v.toLowerCase().contains("gzip")).orElse(false);
+					if (isGzip) {
+						try (var gzin = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(response.body()))) {
+							bodyStr = new String(gzin.readAllBytes(), StandardCharsets.UTF_8);
+						} catch (IOException e) {
+							Cozmetics.LOGGER.warn("Failed to decompress gzip catalogue: {}", e.getMessage());
+							return 0;
+						}
+					} else {
+						bodyStr = new String(response.body(), StandardCharsets.UTF_8);
+					}
+
+					JsonObject json = JsonParser.parseString(bodyStr).getAsJsonObject();
 					if (!json.has("cosmetics") || !json.get("cosmetics").isJsonArray()) {
 						return 0;
 					}
@@ -262,6 +277,106 @@ public class HttpCosmeticsClient {
 				.exceptionally(ex -> {
 					Cozmetics.LOGGER.debug("Failed to fetch equipped cosmetics for {}: {}", playerUuid, ex.getMessage());
 					return equippedCache.getOrDefault(playerUuid, Collections.emptyMap());
+				});
+	}
+
+	/**
+	 * Uploads the local player's equipped cosmetic IDs so other nearby mod users can see them.
+	 * Works for both online and offline/non-premium accounts using a local clientToken.
+	 */
+	public CompletableFuture<Boolean> uploadEquipped(
+			UUID playerUuid,
+			String username,
+			String clientToken,
+			Map<CosmeticCategory, String> equipped
+	) {
+		JsonObject eqJson = new JsonObject();
+		if (equipped != null) {
+			for (Map.Entry<CosmeticCategory, String> e : equipped.entrySet()) {
+				if (e.getKey() != null && e.getKey().isEnabled() && e.getValue() != null && !e.getValue().isBlank()) {
+					eqJson.addProperty(e.getKey().name(), e.getValue());
+				}
+			}
+		}
+
+		JsonObject body = new JsonObject();
+		body.addProperty("username", username != null ? username : "");
+		body.addProperty("clientToken", clientToken != null ? clientToken : "");
+		body.add("equipped", eqJson);
+
+		HttpRequest request = HttpRequest.newBuilder()
+				.uri(URI.create(baseUrl + "/mod/players/" + playerUuid.toString() + "/equipped"))
+				.header("Content-Type", "application/json")
+				.header("Accept", "application/json")
+				.timeout(Duration.ofSeconds(8))
+				.PUT(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
+				.build();
+
+		return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+				.thenApply(res -> res.statusCode() >= 200 && res.statusCode() < 300)
+				.exceptionally(ex -> {
+					Cozmetics.LOGGER.debug("Failed to upload equipped cosmetics for {}: {}", playerUuid, ex.getMessage());
+					return false;
+				});
+	}
+
+	/**
+	 * Fetches equipped cosmetics for up to 50 nearby players in one batched request.
+	 */
+	public CompletableFuture<Map<UUID, Map<CosmeticCategory, String>>> fetchEquippedBatch(List<UUID> uuids) {
+		if (uuids == null || uuids.isEmpty()) {
+			return CompletableFuture.completedFuture(Collections.emptyMap());
+		}
+
+		JsonArray arr = new JsonArray();
+		int limit = Math.min(50, uuids.size());
+		for (int i = 0; i < limit; i++) {
+			arr.add(uuids.get(i).toString());
+		}
+		JsonObject body = new JsonObject();
+		body.add("uuids", arr);
+
+		HttpRequest request = HttpRequest.newBuilder()
+				.uri(URI.create(baseUrl + "/mod/players/equipped-batch"))
+				.header("Content-Type", "application/json")
+				.header("Accept", "application/json")
+				.timeout(Duration.ofSeconds(8))
+				.POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8))
+				.build();
+
+		return httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+				.thenApply(response -> {
+					Map<UUID, Map<CosmeticCategory, String>> out = new HashMap<>();
+					if (response.statusCode() == 200) {
+						JsonObject json = JsonParser.parseString(response.body()).getAsJsonObject();
+						if (json.has("players") && json.get("players").isJsonObject()) {
+							JsonObject playersObj = json.getAsJsonObject("players");
+							for (String uuidKey : playersObj.keySet()) {
+								try {
+									UUID u = UUID.fromString(uuidKey);
+									JsonObject eq = playersObj.getAsJsonObject(uuidKey);
+									Map<CosmeticCategory, String> eqMap = new EnumMap<>(CosmeticCategory.class);
+									for (String catKey : eq.keySet()) {
+										try {
+											CosmeticCategory cat = CosmeticCategory.valueOf(catKey.toUpperCase());
+											if (cat.isEnabled()) {
+												eqMap.put(cat, eq.get(catKey).getAsString());
+											}
+										} catch (Exception ignored) {
+										}
+									}
+									out.put(u, eqMap);
+									equippedCache.put(u, eqMap);
+								} catch (Exception ignored) {
+								}
+							}
+						}
+					}
+					return out;
+				})
+				.exceptionally(ex -> {
+					Cozmetics.LOGGER.debug("Failed to batch fetch equipped cosmetics: {}", ex.getMessage());
+					return Collections.emptyMap();
 				});
 	}
 

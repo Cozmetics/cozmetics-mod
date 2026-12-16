@@ -30,7 +30,9 @@ public final class CosmeticTextureManager implements AutoCloseable {
 		return INSTANCE;
 	}
 
+	private static final int MAX_THUMBNAIL_TEXTURES = 96;
 	private final Map<Identifier, TextureEntry> textures = new ConcurrentHashMap<>();
+	private final LinkedHashSet<Identifier> thumbnailLru = new LinkedHashSet<>();
 
 	private CosmeticTextureManager() {}
 
@@ -221,6 +223,31 @@ public final class CosmeticTextureManager implements AutoCloseable {
 		return loadFromFile(id, filePath, 1, 100);
 	}
 
+	private TextureEntry registerLoadedEntry(Identifier id, DecodedImage decoded, TextureManager tm) {
+		TextureEntry entry = new TextureEntry(id, decoded, tm);
+		TextureEntry prev = textures.put(id, entry);
+		if (prev != null) {
+			prev.close();
+		}
+		if (id.getPath().startsWith("textures/thumbnails/")) {
+			synchronized (thumbnailLru) {
+				thumbnailLru.remove(id);
+				thumbnailLru.add(id);
+				while (thumbnailLru.size() > MAX_THUMBNAIL_TEXTURES) {
+					Iterator<Identifier> it = thumbnailLru.iterator();
+					if (!it.hasNext()) break;
+					Identifier oldest = it.next();
+					it.remove();
+					TextureEntry evicted = textures.remove(oldest);
+					if (evicted != null) {
+						evicted.close();
+					}
+				}
+			}
+		}
+		return entry;
+	}
+
 	/**
 	 * Loads an image file from disk, optionally slicing a 1-column vertical PNG spritesheet
 	 * when {@code textureFrames > 1}.
@@ -235,26 +262,15 @@ public final class CosmeticTextureManager implements AutoCloseable {
 
 			if (client != null && !client.isOnThread()) {
 				try {
-					return client.submit(() -> {
-						TextureEntry entry = new TextureEntry(id, decoded, client.getTextureManager());
-						TextureEntry prev = textures.put(id, entry);
-						if (prev != null) {
-							prev.close();
-						}
-						return entry;
-					}).get(15, java.util.concurrent.TimeUnit.SECONDS);
+					return client.submit(() -> registerLoadedEntry(id, decoded, client.getTextureManager()))
+							.get(15, java.util.concurrent.TimeUnit.SECONDS);
 				} catch (Exception e) {
 					Cozmetics.LOGGER.error("Failed to upload texture on render thread for '{}': {}", id, e.getMessage());
 					throw e;
 				}
 			} else {
 				TextureManager tm = client != null ? client.getTextureManager() : null;
-				TextureEntry entry = new TextureEntry(id, decoded, tm);
-				TextureEntry prev = textures.put(id, entry);
-				if (prev != null) {
-					prev.close();
-				}
-				return entry;
+				return registerLoadedEntry(id, decoded, tm);
 			}
 		}
 	}

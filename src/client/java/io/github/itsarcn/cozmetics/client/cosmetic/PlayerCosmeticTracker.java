@@ -32,6 +32,8 @@ public class PlayerCosmeticTracker {
 
 	// Track in-flight on-demand download requests per cosmetic ID to avoid duplicate downloads
 	private final Set<Identifier> inFlightDownloads = Collections.newSetFromMap(new ConcurrentHashMap<>());
+	private final Map<UUID, Long> lastSyncAttemptMs = new ConcurrentHashMap<>();
+	private volatile boolean batchInFlight = false;
 
 	private PlayerCosmeticTracker() {}
 
@@ -78,6 +80,9 @@ public class PlayerCosmeticTracker {
 	}
 
 	private void requestOnDemandDownload(Identifier cosmeticId) {
+		if (!ClientCosmeticManager.getInstance().isShowOtherPlayers()) {
+			return;
+		}
 		if (!inFlightDownloads.add(cosmeticId)) {
 			return;
 		}
@@ -143,6 +148,59 @@ public class PlayerCosmeticTracker {
 	public void clearAll() {
 		playerEquipped.clear();
 		inFlightDownloads.clear();
+		lastSyncAttemptMs.clear();
+	}
+
+	/**
+	 * Batches and rate-limits background lookups for nearby remote players (20s cooldown per UUID).
+	 */
+	public void syncNearbyPlayers(Collection<UUID> candidateUuids) {
+		if (batchInFlight || candidateUuids == null || candidateUuids.isEmpty()) {
+			return;
+		}
+		long now = System.currentTimeMillis();
+		List<UUID> toFetch = new ArrayList<>();
+		for (UUID u : candidateUuids) {
+			if (u == null) continue;
+			Long last = lastSyncAttemptMs.get(u);
+			if (last == null || (now - last) >= 20_000L) {
+				lastSyncAttemptMs.put(u, now);
+				toFetch.add(u);
+				if (toFetch.size() >= 50) break;
+			}
+		}
+		if (toFetch.isEmpty()) {
+			return;
+		}
+
+		// Bound memory if user visits many crowded servers
+		if (playerEquipped.size() > 256) {
+			playerEquipped.clear();
+			lastSyncAttemptMs.clear();
+		}
+
+		batchInFlight = true;
+		io.github.itsarcn.cozmetics.network.HttpCosmeticsClient.getInstance()
+				.fetchEquippedBatch(toFetch)
+				.whenComplete((result, ex) -> {
+					batchInFlight = false;
+					if (result == null) return;
+					for (UUID u : toFetch) {
+						Map<CosmeticCategory, String> raw = result.get(u);
+						if (raw == null || raw.isEmpty()) {
+							playerEquipped.remove(u);
+							continue;
+						}
+						Map<CosmeticCategory, Identifier> converted = new EnumMap<>(CosmeticCategory.class);
+						for (Map.Entry<CosmeticCategory, String> e : raw.entrySet()) {
+							try {
+								converted.put(e.getKey(), Identifier.of(e.getValue()));
+							} catch (Exception ignored) {
+							}
+						}
+						setPlayerEquippedBatch(u, converted);
+					}
+				});
 	}
 }
 

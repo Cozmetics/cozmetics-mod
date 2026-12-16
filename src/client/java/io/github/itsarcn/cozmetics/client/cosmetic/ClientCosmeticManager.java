@@ -34,6 +34,9 @@ public class ClientCosmeticManager {
 	private final Map<CosmeticCategory, Identifier> pendingEquipped = new EnumMap<>(CosmeticCategory.class);
 	private final Set<Identifier> hiddenCosmetics = new HashSet<>();
 	private final Map<CosmeticCategory, Boolean> categoryVisibility = new EnumMap<>(CosmeticCategory.class);
+	private String clientToken = "";
+	private boolean showOtherPlayers = true;
+	private int remoteMaxDistance = 48;
 	private volatile int revision = 0;
 
 	public ClientCosmeticManager(Path configFile) {
@@ -72,6 +75,10 @@ public class ClientCosmeticManager {
 		this.hiddenCosmetics.clear();
 
 		CosmeticConfig config = CosmeticConfig.load(this.configFile);
+		this.clientToken = (config.clientToken != null && !config.clientToken.isBlank())
+				? config.clientToken : UUID.randomUUID().toString();
+		this.showOtherPlayers = config.showOtherPlayers;
+		this.remoteMaxDistance = Math.max(8, config.remoteMaxDistance);
 
 		// Restore hidden cosmetics
 		if (config.hiddenCosmetics != null) {
@@ -142,6 +149,9 @@ public class ClientCosmeticManager {
 		for (Identifier id : this.hiddenCosmetics) {
 			config.hiddenCosmetics.add(id.toString());
 		}
+		config.clientToken = this.clientToken;
+		config.showOtherPlayers = this.showOtherPlayers;
+		config.remoteMaxDistance = this.remoteMaxDistance;
 		config.save(this.configFile);
 	}
 
@@ -340,6 +350,7 @@ public class ClientCosmeticManager {
 			this.hiddenCosmetics.remove(id);
 			this.revision++;
 			save();
+			syncLocalEquippedToRemoteAsync();
 			restoreSavedAndRebakeAsync();
 		}
 	}
@@ -351,6 +362,7 @@ public class ClientCosmeticManager {
 			this.hiddenCosmetics.remove(cosmetic.getId());
 			this.revision++;
 			save();
+			syncLocalEquippedToRemoteAsync();
 		}
 	}
 
@@ -366,6 +378,63 @@ public class ClientCosmeticManager {
 		if (removed != null || removedPending != null) {
 			this.revision++;
 			save();
+			syncLocalEquippedToRemoteAsync();
+		}
+	}
+
+	public synchronized boolean isShowOtherPlayers() {
+		return this.showOtherPlayers;
+	}
+
+	public synchronized void toggleShowOtherPlayers() {
+		this.showOtherPlayers = !this.showOtherPlayers;
+		this.revision++;
+		save();
+	}
+
+	public synchronized int getRemoteMaxDistance() {
+		return this.remoteMaxDistance;
+	}
+
+	public synchronized Map<CosmeticCategory, String> getEquippedIdSnapshot() {
+		Map<CosmeticCategory, String> out = new EnumMap<>(CosmeticCategory.class);
+		for (Map.Entry<CosmeticCategory, Identifier> e : this.pendingEquipped.entrySet()) {
+			if (e.getKey().isEnabled() && e.getValue() != null) {
+				out.put(e.getKey(), e.getValue().toString());
+			}
+		}
+		for (Map.Entry<CosmeticCategory, Cosmetic> e : this.equippedCosmetics.entrySet()) {
+			if (e.getKey().isEnabled() && e.getValue() != null) {
+				out.put(e.getKey(), e.getValue().getId().toString());
+			}
+		}
+		return out;
+	}
+
+	public void syncLocalEquippedToRemoteAsync() {
+		try {
+			net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
+			if (mc == null) return;
+			UUID activeUuid = mc.player != null
+					? mc.player.getUuid()
+					: (mc.getSession() != null ? mc.getSession().getUuidOrNull() : null);
+			if (activeUuid == null) return;
+			String username = mc.player != null
+					? mc.player.getName().getString()
+					: (mc.getSession() != null ? mc.getSession().getUsername() : "Player");
+			String token;
+			Map<CosmeticCategory, String> snapshot;
+			synchronized (this) {
+				if (this.clientToken == null || this.clientToken.isBlank()) {
+					this.clientToken = UUID.randomUUID().toString();
+					save();
+				}
+				token = this.clientToken;
+				snapshot = getEquippedIdSnapshot();
+			}
+			io.github.itsarcn.cozmetics.network.HttpCosmeticsClient.getInstance()
+					.uploadEquipped(activeUuid, username, token, snapshot);
+		} catch (Throwable ignored) {
 		}
 	}
 

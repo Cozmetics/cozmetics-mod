@@ -34,8 +34,27 @@ public class CosmeticConfig {
 	 */
 	public Set<String> hiddenCosmetics = new HashSet<>();
 
+	/**
+	 * Locally generated secret token so both offline and online players can sync
+	 * equipped cosmetics without overwriting other users.
+	 */
+	public String clientToken = "";
+
+	/**
+	 * Whether cosmetics worn by other nearby players should be rendered.
+	 */
+	public boolean showOtherPlayers = true;
+
+	/**
+	 * Maximum render distance in blocks for other players' cosmetics.
+	 */
+	public int remoteMaxDistance = 48;
+
 	public static CosmeticConfig createDefault() {
 		CosmeticConfig config = new CosmeticConfig();
+		config.clientToken = UUID.randomUUID().toString();
+		config.showOtherPlayers = true;
+		config.remoteMaxDistance = 48;
 		// All enabled categories are set to visible by default, but equipped starts completely empty
 		for (CosmeticCategory category : CosmeticCategory.values()) {
 			if (category.isEnabled()) {
@@ -53,6 +72,12 @@ public class CosmeticConfig {
 					if (config.equipped == null) config.equipped = new HashMap<>();
 					if (config.visibility == null) config.visibility = new HashMap<>();
 					if (config.hiddenCosmetics == null) config.hiddenCosmetics = new HashSet<>();
+					if (config.clientToken == null || config.clientToken.isBlank()) {
+						config.clientToken = UUID.randomUUID().toString();
+					}
+					if (config.remoteMaxDistance <= 0) {
+						config.remoteMaxDistance = 48;
+					}
 					return config;
 				}
 			} catch (Exception e) {
