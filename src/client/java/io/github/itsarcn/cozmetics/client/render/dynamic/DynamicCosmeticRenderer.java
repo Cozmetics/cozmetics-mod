@@ -85,7 +85,7 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;*/
 						b.setRotY(b.getRotY() - playerModel.head.yaw);
 					}
 					b.setPosX(b.getPosX() + playerModel.head.pivotX);
-					b.setPosY(b.getPosY() + playerModel.head.pivotY - customOffsetY - hoverBobY);
+					b.setPosY(b.getPosY() - playerModel.head.pivotY + customOffsetY + hoverBobY);
 					b.setPosZ(b.getPosZ() + playerModel.head.pivotZ + customOffsetZ);
 				});
 				bakedModel.getBone("anchor_body").ifPresent(b -> {
@@ -94,10 +94,10 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;*/
 						b.setRotY(b.getRotY() - playerModel.body.yaw);
 						b.setRotZ(b.getRotZ() + playerModel.body.roll);
 						b.setPosX(b.getPosX() + playerModel.body.pivotX);
-						b.setPosY(b.getPosY() + playerModel.body.pivotY - customOffsetY);
+						b.setPosY(b.getPosY() - playerModel.body.pivotY + customOffsetY);
 						b.setPosZ(b.getPosZ() + playerModel.body.pivotZ + customOffsetZ);
 					} else {
-						b.setPosY(b.getPosY() + playerModel.body.pivotY - customOffsetY - hoverBobY);
+						b.setPosY(b.getPosY() - playerModel.body.pivotY + customOffsetY + hoverBobY);
 						b.setPosZ(b.getPosZ() + playerModel.body.pivotZ + customOffsetZ);
 					}
 				});
@@ -312,7 +312,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 					}
 					s.setTranslation(
 							s.getTranslateX() + playerModel.head.originX,
-							s.getTranslateY() + playerModel.head.originY - customOffsetY - hoverBobY,
+							s.getTranslateY() - playerModel.head.originY + customOffsetY + hoverBobY,
 							s.getTranslateZ() + playerModel.head.originZ + customOffsetZ
 					);
 				}
@@ -331,14 +331,14 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 					);
 					s.setTranslation(
 							s.getTranslateX() + playerModel.body.originX,
-							s.getTranslateY() + playerModel.body.originY - customOffsetY,
+							s.getTranslateY() - playerModel.body.originY + customOffsetY,
 							s.getTranslateZ() + playerModel.body.originZ + torsoClearanceZ + customOffsetZ
 					);
 				} else {
 					// Auras, pets, and floating items hover upright cleanly without body pitch tilt
 					s.setTranslation(
 							s.getTranslateX(),
-							s.getTranslateY() + playerModel.body.originY - customOffsetY - hoverBobY,
+							s.getTranslateY() - playerModel.body.originY + customOffsetY + hoverBobY,
 							s.getTranslateZ() + playerModel.body.originZ + customOffsetZ
 					);
 				}
@@ -448,7 +448,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 							}
 							s.setTranslation(
 									s.getTranslateX() + playerModel.head.originX,
-									s.getTranslateY() + playerModel.head.originY - floorBoostY - customOffsetY - hoverBobY,
+									s.getTranslateY() - playerModel.head.originY + floorBoostY + customOffsetY + hoverBobY,
 									s.getTranslateZ() + playerModel.head.originZ + customOffsetZ
 							);
 						} else if (slot == AttachmentSlot.ARMS || cat == CosmeticCategory.FISTS) {
@@ -461,7 +461,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 							);
 							s.setTranslation(
 									s.getTranslateX() + arm.originX + (left ? -5.0F : 5.0F),
-									s.getTranslateY() + arm.originY - 2.0F - floorBoostY,
+									s.getTranslateY() + arm.originY - 2.0F + floorBoostY,
 									s.getTranslateZ() + arm.originZ
 							);
 						} else if (slot == AttachmentSlot.LEGS || cat == CosmeticCategory.BOOTS) {
@@ -480,7 +480,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 						} else if (isAuraOrPet || isFloating) {
 							s.setTranslation(
 									s.getTranslateX(),
-									s.getTranslateY() + playerModel.body.originY - (cat == CosmeticCategory.PET ? floorBoostY : 0.0F) - customOffsetY - hoverBobY,
+									s.getTranslateY() - playerModel.body.originY + (cat == CosmeticCategory.PET ? floorBoostY : 0.0F) + customOffsetY + hoverBobY,
 									s.getTranslateZ() + playerModel.body.originZ + customOffsetZ
 							);
 						} else {
@@ -491,7 +491,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 							);
 							s.setTranslation(
 									s.getTranslateX() + playerModel.body.originX,
-									s.getTranslateY() + playerModel.body.originY - floorBoostY - customOffsetY,
+									s.getTranslateY() - playerModel.body.originY + floorBoostY + customOffsetY,
 									s.getTranslateZ() + playerModel.body.originZ + torsoClearanceZ + customOffsetZ + (cat == CosmeticCategory.BACK || cat == CosmeticCategory.WINGS ? 2.5F : 0.0F)
 							);
 						}
@@ -517,7 +517,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 						b.setRotY(b.getRotY() - playerModel.head.yaw);
 					}
 					b.setPosX(b.getPosX() + playerModel.head.originX);
-					b.setPosY(b.getPosY() + playerModel.head.originY - customOffsetY - hoverBobY);
+					b.setPosY(b.getPosY() - playerModel.head.originY + customOffsetY + hoverBobY);
 					b.setPosZ(b.getPosZ() + playerModel.head.originZ + customOffsetZ);
 				}
 			});
@@ -528,10 +528,10 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 						b.setRotY(b.getRotY() - playerModel.body.yaw);
 						b.setRotZ(b.getRotZ() + playerModel.body.roll);
 						b.setPosX(b.getPosX() + playerModel.body.originX);
-						b.setPosY(b.getPosY() + playerModel.body.originY - customOffsetY);
+						b.setPosY(b.getPosY() - playerModel.body.originY + customOffsetY);
 						b.setPosZ(b.getPosZ() + playerModel.body.originZ + customOffsetZ);
 					} else {
-						b.setPosY(b.getPosY() + playerModel.body.originY - customOffsetY - hoverBobY);
+						b.setPosY(b.getPosY() - playerModel.body.originY + customOffsetY + hoverBobY);
 						b.setPosZ(b.getPosZ() + playerModel.body.originZ + customOffsetZ);
 					}
 				}

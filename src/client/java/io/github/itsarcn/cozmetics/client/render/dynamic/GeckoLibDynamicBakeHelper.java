@@ -106,20 +106,22 @@ public final class GeckoLibDynamicBakeHelper {
 				if (uvEl == null || uvEl.isJsonNull()) continue;
 
 				if (uvEl.isJsonArray()) {
-					// Convert box_uv on 0-thickness cube into a single painted face so the unpainted
-					// opposite face doesn't Z-fight or cover the transparent front face.
+					// Convert box_uv on 0-thickness cube into a single painted face using exact
+					// Bedrock box_uv offsets so opposite faces don't Z-fight or sample atlas padding.
 					JsonArray uvArr = uvEl.getAsJsonArray();
 					if (uvArr.size() < 2) continue;
 					double u = uvArr.get(0).getAsDouble();
 					double v = uvArr.get(1).getAsDouble();
 					String primaryFace = zeroZ ? "north" : (zeroX ? "east" : "up");
+					double faceU = zeroY ? (u + szVal) : u;
+					double faceV = zeroX ? (v + szVal) : v;
 					double uvW = zeroZ ? sx : (zeroX ? szVal : sx);
 					double uvH = zeroZ ? sy : (zeroX ? sy : szVal);
 
 					JsonObject faceObj = new JsonObject();
 					JsonArray fUv = new JsonArray();
-					fUv.add(u);
-					fUv.add(v);
+					fUv.add(faceU);
+					fUv.add(faceV);
 					JsonArray fSize = new JsonArray();
 					fSize.add(uvW);
 					fSize.add(uvH);
@@ -130,11 +132,16 @@ public final class GeckoLibDynamicBakeHelper {
 					perFace.add(primaryFace, faceObj);
 					cube.add("uv", perFace);
 				} else if (uvEl.isJsonObject()) {
-					// If both coplanar opposite faces exist on a 0-thickness plane, keep only the primary one
-					JsonObject perFace = uvEl.getAsJsonObject();
-					if (zeroZ && perFace.has("north") && perFace.has("south")) perFace.remove("south");
-					if (zeroX && perFace.has("east") && perFace.has("west")) perFace.remove("west");
-					if (zeroY && perFace.has("up") && perFace.has("down")) perFace.remove("down");
+					// On 0-thickness per-face UV cubes, keep ALL faces (artists often paint only south/west/down
+					// with transparent north/east/up) and separate them by 0.004 px to stop Z-fighting cleanly.
+					int axis = zeroZ ? 2 : (zeroX ? 0 : 1);
+					sz.set(axis, new com.google.gson.JsonPrimitive(0.004));
+					if (cube.has("origin") && cube.get("origin").isJsonArray()) {
+						JsonArray orig = cube.getAsJsonArray("origin");
+						if (orig.size() >= 3) {
+							orig.set(axis, new com.google.gson.JsonPrimitive(orig.get(axis).getAsDouble() - 0.002));
+						}
+					}
 				}
 			}
 		}
