@@ -22,8 +22,22 @@ public record CatalogItem(
 		String packageUrl,
 		@Nullable String thumbnailUrl,
 		String description,
-		String author
+		String author,
+		@Nullable Integer cosmeticNumber
 ) {
+	public CatalogItem(
+			Identifier id,
+			String name,
+			CosmeticCategory category,
+			String version,
+			@Nullable String hash,
+			String packageUrl,
+			@Nullable String thumbnailUrl,
+			String description,
+			String author
+	) {
+		this(id, name, category, version, hash, packageUrl, thumbnailUrl, description, author, null);
+	}
 
 	public static CatalogItem fromJson(JsonObject json) {
 		String idStr = json.has("id") ? json.get("id").getAsString() : "";
@@ -84,13 +98,20 @@ public record CatalogItem(
 
 		String desc = json.has("description") ? json.get("description").getAsString() : "";
 		String author = json.has("author") ? json.get("author").getAsString() : "Cozmetics";
+		Integer cosmeticNumber = null;
+		if (json.has("cosmetic_number") && !json.get("cosmetic_number").isJsonNull()) {
+			cosmeticNumber = json.get("cosmetic_number").getAsInt();
+		} else if (json.has("cosmeticNumber") && !json.get("cosmeticNumber").isJsonNull()) {
+			cosmeticNumber = json.get("cosmeticNumber").getAsInt();
+		}
 
-		return new CatalogItem(id, name, category, version, hash, packageUrl, thumbUrl, desc, author);
+		return new CatalogItem(id, name, category, version, hash, packageUrl, thumbUrl, desc, author, cosmeticNumber);
 	}
 
 	public JsonObject toJson() {
 		JsonObject json = new JsonObject();
 		json.addProperty("id", id.toString());
+		if (cosmeticNumber != null) json.addProperty("cosmetic_number", cosmeticNumber);
 		json.addProperty("name", name);
 		json.addProperty("category", category.name());
 		json.addProperty("version", version);

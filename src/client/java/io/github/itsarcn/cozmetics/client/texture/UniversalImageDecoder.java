@@ -189,29 +189,31 @@ public final class UniversalImageDecoder {
 					return new DecodedImage(ImageFormat.WEBP, bi.getWidth(), bi.getHeight(), frames);
 				}
 
-				// Animated WebP: extract canvas dimensions and frame metadata
-				int canvasW = 0;
-				int canvasH = 0;
+				// Animated WebP: parse VP8X + ANMF chunks directly from RIFF bytes (reflection-free)
+				WebPContainerMeta meta = parseWebPContainer(data);
+				int canvasW = meta.canvasWidth;
+				int canvasH = meta.canvasHeight;
 				List<?> animFrames = null;
 
-				try {
-					Field headerField = reader.getClass().getDeclaredField("header");
-					headerField.setAccessible(true);
-					Object header = headerField.get(reader);
-					if (header != null) {
-						Field wField = header.getClass().getDeclaredField("width");
-						Field hField = header.getClass().getDeclaredField("height");
-						wField.setAccessible(true);
-						hField.setAccessible(true);
-						canvasW = wField.getInt(header);
-						canvasH = hField.getInt(header);
+				if (canvasW <= 0 || canvasH <= 0) {
+					try {
+						Field headerField = reader.getClass().getDeclaredField("header");
+						headerField.setAccessible(true);
+						Object header = headerField.get(reader);
+						if (header != null) {
+							Field wField = header.getClass().getDeclaredField("width");
+							Field hField = header.getClass().getDeclaredField("height");
+							wField.setAccessible(true);
+							hField.setAccessible(true);
+							canvasW = wField.getInt(header);
+							canvasH = hField.getInt(header);
+						}
+						Field framesField = reader.getClass().getDeclaredField("frames");
+						framesField.setAccessible(true);
+						animFrames = (List<?>) framesField.get(reader);
+					} catch (Exception e) {
+						Cozmetics.LOGGER.debug("Could not inspect WebP reader internals via reflection: {}", e.getMessage());
 					}
-
-					Field framesField = reader.getClass().getDeclaredField("frames");
-					framesField.setAccessible(true);
-					animFrames = (List<?>) framesField.get(reader);
-				} catch (Exception e) {
-					Cozmetics.LOGGER.debug("Could not inspect WebP reader internals via reflection: {}", e.getMessage());
 				}
 
 				if (canvasW <= 0 || canvasH <= 0) {
@@ -246,7 +248,18 @@ public final class UniversalImageDecoder {
 					int boundW = frameSubImage.getWidth();
 					int boundH = frameSubImage.getHeight();
 
-					if (animFrames != null && i < animFrames.size()) {
+					if (i < meta.frames.size()) {
+						WebPFrameMeta fm = meta.frames.get(i);
+						x = fm.x;
+						y = fm.y;
+						if (fm.width > 0 && fm.height > 0 && frameSubImage.getWidth() == fm.width && frameSubImage.getHeight() == fm.height) {
+							boundW = fm.width;
+							boundH = fm.height;
+						}
+						duration = fm.durationMs;
+						blend = fm.blend;
+						dispose = fm.dispose;
+					} else if (animFrames != null && i < animFrames.size()) {
 						Object af = animFrames.get(i);
 						try {
 							Field boundsField = af.getClass().getDeclaredField("bounds");
@@ -298,6 +311,61 @@ public final class UniversalImageDecoder {
 				reader.dispose();
 			}
 		}
+	}
+
+	private record WebPFrameMeta(int x, int y, int width, int height, int durationMs, boolean blend, boolean dispose) {}
+
+	private static class WebPContainerMeta {
+		int canvasWidth;
+		int canvasHeight;
+		final List<WebPFrameMeta> frames = new ArrayList<>();
+	}
+
+	private static int readU24LE(byte[] data, int off) {
+		return (data[off] & 0xFF) | ((data[off + 1] & 0xFF) << 8) | ((data[off + 2] & 0xFF) << 16);
+	}
+
+	private static int readU32LE(byte[] data, int off) {
+		return (data[off] & 0xFF)
+				| ((data[off + 1] & 0xFF) << 8)
+				| ((data[off + 2] & 0xFF) << 16)
+				| ((data[off + 3] & 0xFF) << 24);
+	}
+
+	private static WebPContainerMeta parseWebPContainer(byte[] data) {
+		WebPContainerMeta meta = new WebPContainerMeta();
+		if (data.length < 12) return meta;
+		// Verify "RIFF....WEBP"
+		if (data[0] != 'R' || data[1] != 'I' || data[2] != 'F' || data[3] != 'F'
+				|| data[8] != 'W' || data[9] != 'E' || data[10] != 'B' || data[11] != 'P') {
+			return meta;
+		}
+		int pos = 12;
+		while (pos + 8 <= data.length) {
+			String fourcc = new String(data, pos, 4, java.nio.charset.StandardCharsets.US_ASCII);
+			long chunkSize = Integer.toUnsignedLong(readU32LE(data, pos + 4));
+			int payload = pos + 8;
+			if (payload + chunkSize > data.length) break;
+
+			if ("VP8X".equals(fourcc) && chunkSize >= 10) {
+				meta.canvasWidth = 1 + readU24LE(data, payload + 4);
+				meta.canvasHeight = 1 + readU24LE(data, payload + 7);
+			} else if ("ANMF".equals(fourcc) && chunkSize >= 16) {
+				int x = 2 * readU24LE(data, payload);
+				int y = 2 * readU24LE(data, payload + 3);
+				int w = 1 + readU24LE(data, payload + 6);
+				int h = 1 + readU24LE(data, payload + 9);
+				int duration = readU24LE(data, payload + 12);
+				int flags = data[payload + 15] & 0xFF;
+				boolean dispose = (flags & 0x01) != 0;
+				boolean blend = (flags & 0x02) == 0;
+				meta.frames.add(new WebPFrameMeta(x, y, w, h, duration, blend, dispose));
+			}
+
+			long padded = chunkSize + (chunkSize & 1L);
+			pos = payload + (int) padded;
+		}
+		return meta;
 	}
 
 	/**

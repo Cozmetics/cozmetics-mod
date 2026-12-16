@@ -121,7 +121,7 @@ public class CosmeticCatalogScreen extends Screen {
 				searchH,
 				Text.literal("Search cosmetics...")
 		);
-		this.searchField.setPlaceholder(Text.literal("§8Search cosmetics..."));
+		this.searchField.setPlaceholder(Text.literal("§8Search name or #100..."));
 		this.searchField.setChangedListener(this::onSearchChanged);
 		addDrawableChild(this.searchField);
 
@@ -302,7 +302,8 @@ public class CosmeticCatalogScreen extends Screen {
 			int textX = this.previewLeft + 4;
 			int textY = this.previewBottom + 4;
 
-			String name = this.selectedItem.name();
+			String numPrefix = this.selectedItem.cosmeticNumber() != null ? ("#" + this.selectedItem.cosmeticNumber() + " ") : "";
+			String name = numPrefix + this.selectedItem.name();
 			if (this.textRenderer.getWidth(name) > previewW - 8) {
 				name = this.textRenderer.trimToWidth(name, previewW - 12) + "...";
 			}
@@ -632,7 +633,8 @@ public class CosmeticCatalogScreen extends Screen {
 				int btnY = entryY + 9;
 
 				int maxTextW = Math.max(30, btnX - textX - 4);
-				String displayName = this.item.name();
+				String numPrefix = this.item.cosmeticNumber() != null ? ("§9#" + this.item.cosmeticNumber() + " §f") : "";
+				String displayName = numPrefix + this.item.name();
 				if (textRenderer.getWidth(displayName) > maxTextW) {
 					displayName = textRenderer.trimToWidth(displayName, maxTextW - 6) + "...";
 				}

@@ -1,5 +1,7 @@
 package io.github.itsarcn.cozmetics.client.render.dynamic;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.github.itsarcn.cozmetics.Cozmetics;
 import net.minecraft.util.Identifier;
@@ -54,27 +56,75 @@ public final class GeckoLibDynamicBakeHelper {
 		}
 	}
 
+	/**
+	 * Clones and normalizes geometry JSON so 0-thickness flat quads get a tiny inflate (0.005)
+	 * to prevent front/back Z-fighting black speckles on wings, capes, and blades.
+	 */
+	private static JsonObject normalizeFlatQuads(JsonObject src) {
+		JsonObject copy = src.deepCopy();
+		JsonArray geoList = null;
+		if (copy.has("minecraft:geometry") && copy.get("minecraft:geometry").isJsonArray()) {
+			geoList = copy.getAsJsonArray("minecraft:geometry");
+		}
+		if (geoList != null) {
+			for (JsonElement gEl : geoList) {
+				if (gEl.isJsonObject()) normalizeGeoBones(gEl.getAsJsonObject());
+			}
+		} else {
+			for (var entry : copy.entrySet()) {
+				if (entry.getKey().startsWith("geometry.") && entry.getValue().isJsonObject()) {
+					normalizeGeoBones(entry.getValue().getAsJsonObject());
+				}
+			}
+		}
+		return copy;
+	}
+
+	private static void normalizeGeoBones(JsonObject geo) {
+		if (!geo.has("bones") || !geo.get("bones").isJsonArray()) return;
+		for (JsonElement bEl : geo.getAsJsonArray("bones")) {
+			if (!bEl.isJsonObject()) continue;
+			JsonObject bone = bEl.getAsJsonObject();
+			if (!bone.has("cubes") || !bone.get("cubes").isJsonArray()) continue;
+			for (JsonElement cEl : bone.getAsJsonArray("cubes")) {
+				if (!cEl.isJsonObject()) continue;
+				JsonObject cube = cEl.getAsJsonObject();
+				if (!cube.has("size") || !cube.get("size").isJsonArray()) continue;
+				JsonArray sz = cube.getAsJsonArray("size");
+				if (sz.size() < 3) continue;
+				boolean hasZero = Math.abs(sz.get(0).getAsDouble()) < 0.001
+						|| Math.abs(sz.get(1).getAsDouble()) < 0.001
+						|| Math.abs(sz.get(2).getAsDouble()) < 0.001;
+				double inf = cube.has("inflate") && !cube.get("inflate").isJsonNull() ? cube.get("inflate").getAsDouble() : 0.0;
+				if (hasZero && Math.abs(inf) < 0.0001) {
+					cube.addProperty("inflate", 0.005);
+				}
+			}
+		}
+	}
+
 	public static void bakeModel(Identifier modelId, JsonObject geometryJson) {
 		try {
+			JsonObject normalized = normalizeFlatQuads(geometryJson);
 			//? if =1.21.11 {
 			if (GeckoLibResources.getBakedModels() == null || GeckoLibResources.getBakedModels().cache() == null) {
 				return;
 			}
-			Model model = GeckoLibResources.GSON.fromJson(geometryJson, Model.class);
+			Model model = GeckoLibResources.GSON.fromJson(normalized, Model.class);
 			BakedGeoModel baked = BakedModelFactory.getForNamespace(modelId.getNamespace()).constructGeoModel(GeometryTree.fromModel(model));
 			GeckoLibResources.getBakedModels().cache().put(modelId, baked);
 			//?} else if <=1.21.10 && >=1.21.5 {
 			/*if (GeckoLibResources.getBakedModels() == null) {
 				return;
 			}
-			Model model = KeyFramesAdapter.GEO_GSON.fromJson(geometryJson, Model.class);
+			Model model = KeyFramesAdapter.GEO_GSON.fromJson(normalized, Model.class);
 			BakedGeoModel baked = BakedModelFactory.getForNamespace(modelId.getNamespace()).constructGeoModel(GeometryTree.fromModel(model));
 			GeckoLibResources.getBakedModels().put(modelId, baked);
 			*///?} else if <=1.21.4 {
 			/*if (GeckoLibCache.getBakedModels() == null) {
 				return;
 			}
-			Model model = KeyFramesAdapter.GEO_GSON.fromJson(geometryJson, Model.class);
+			Model model = KeyFramesAdapter.GEO_GSON.fromJson(normalized, Model.class);
 			BakedGeoModel baked = BakedModelFactory.getForNamespace(modelId.getNamespace()).constructGeoModel(GeometryTree.fromModel(model));
 			GeckoLibCache.getBakedModels().put(modelId, baked);
 			*///?}

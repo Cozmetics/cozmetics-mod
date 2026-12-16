@@ -65,9 +65,14 @@ public class CosmeticCatalogManager {
 
 	public List<CatalogItem> filter(@Nullable CosmeticCategory category, String searchQuery) {
 		String q = searchQuery == null ? "" : searchQuery.trim().toLowerCase();
+		String numQuery = q.startsWith("#") ? q.substring(1).trim() : q;
 		return this.items.stream()
 				.filter(i -> category == null || i.category() == category)
-				.filter(i -> q.isEmpty() || i.name().toLowerCase().contains(q) || i.author().toLowerCase().contains(q))
+				.filter(i -> q.isEmpty()
+						|| i.name().toLowerCase().contains(q)
+						|| i.author().toLowerCase().contains(q)
+						|| i.id().toString().toLowerCase().contains(q)
+						|| (i.cosmeticNumber() != null && !numQuery.isEmpty() && String.valueOf(i.cosmeticNumber()).contains(numQuery)))
 				.toList();
 	}
 
@@ -110,10 +115,12 @@ public class CosmeticCatalogManager {
 				continue;
 			}
 			if (!query.isEmpty()) {
+				String numQuery = query.startsWith("#") ? query.substring(1).trim() : query;
 				boolean nameMatch = item.name().toLowerCase(Locale.ROOT).contains(query);
 				boolean descMatch = item.description().toLowerCase(Locale.ROOT).contains(query);
 				boolean idMatch = item.id().toString().toLowerCase(Locale.ROOT).contains(query);
-				if (!nameMatch && !descMatch && !idMatch) {
+				boolean numMatch = item.cosmeticNumber() != null && !numQuery.isEmpty() && String.valueOf(item.cosmeticNumber()).contains(numQuery);
+				if (!nameMatch && !descMatch && !idMatch && !numMatch) {
 					continue;
 				}
 			}
