@@ -218,10 +218,20 @@ public final class CosmeticTextureManager implements AutoCloseable {
 	 * Minecraft render thread to prevent OpenGL threading violations.
 	 */
 	public TextureEntry loadFromFile(Identifier id, Path filePath) throws Exception {
+		return loadFromFile(id, filePath, 1, 100);
+	}
+
+	/**
+	 * Loads an image file from disk, optionally slicing a 1-column vertical PNG spritesheet
+	 * when {@code textureFrames > 1}.
+	 */
+	public TextureEntry loadFromFile(Identifier id, Path filePath, int textureFrames, int frameDurationMs) throws Exception {
 		MinecraftClient client = MinecraftClient.getInstance();
 
 		try (InputStream in = Files.newInputStream(filePath)) {
-			DecodedImage decoded = UniversalImageDecoder.decode(in, filePath.toString());
+			DecodedImage decoded = (textureFrames > 1 && filePath.toString().toLowerCase().endsWith(".png"))
+					? decodeVerticalSpritesheet(in, textureFrames, frameDurationMs, filePath.toString())
+					: UniversalImageDecoder.decode(in, filePath.toString());
 
 			if (client != null && !client.isOnThread()) {
 				try {
@@ -246,6 +256,36 @@ public final class CosmeticTextureManager implements AutoCloseable {
 				}
 				return entry;
 			}
+		}
+	}
+
+	private static DecodedImage decodeVerticalSpritesheet(InputStream in, int frameCount, int frameDurationMs, String sourceName) throws Exception {
+		byte[] bytes = in.readAllBytes();
+		try (NativeImage sheet = NativeImage.read(new java.io.ByteArrayInputStream(bytes))) {
+			int width = sheet.getWidth();
+			int totalHeight = sheet.getHeight();
+			int safeFrames = Math.max(1, frameCount);
+			int frameHeight = totalHeight / safeFrames;
+			if (frameHeight <= 0 || safeFrames <= 1) {
+				return UniversalImageDecoder.decode(new java.io.ByteArrayInputStream(bytes), sourceName);
+			}
+			int duration = Math.max(20, frameDurationMs);
+			List<DecodedFrame> frames = new ArrayList<>(safeFrames);
+			for (int f = 0; f < safeFrames; f++) {
+				int yOff = f * frameHeight;
+				NativeImage frameImg = new NativeImage(NativeImage.Format.RGBA, width, frameHeight, false);
+				for (int y = 0; y < frameHeight; y++) {
+					for (int x = 0; x < width; x++) {
+						//? if <=1.21.4 {
+						/*frameImg.setColor(x, y, sheet.getColor(x, yOff + y));*/
+						//?} else {
+						frameImg.setColorArgb(x, y, sheet.getColorArgb(x, yOff + y));
+						//?}
+					}
+				}
+				frames.add(new DecodedFrame(frameImg, duration));
+			}
+			return new DecodedImage(ImageFormat.PNG, width, frameHeight, frames);
 		}
 	}
 

@@ -62,72 +62,77 @@ import software.bernie.geckolib.cache.object.BakedGeoModel;*/
 			@Nullable PlayerEntityModel<?> playerModel
 	) {
 		int effectiveLight = this.cosmetic.getTransform().staticLighting() ? 0x00F000F0 : light;
-		float customOffsetY = this.cosmetic.getTransform().translateY();
+		float rawOffsetY = this.cosmetic.getTransform().translateY();
+		float customOffsetY = (Math.abs(rawOffsetY) > 0.0F && Math.abs(rawOffsetY) <= 1.5F) ? rawOffsetY * 16.0F : rawOffsetY;
+		float rawOffsetZ = this.cosmetic.getTransform().translateZ();
+		float customOffsetZ = (Math.abs(rawOffsetZ) > 0.0F && Math.abs(rawOffsetZ) <= 1.5F) ? rawOffsetZ * 16.0F : rawOffsetZ;
+		boolean isFloating = this.cosmetic.getTransform().floating();
+		float hoverBobY = isFloating ? (float) Math.sin((System.currentTimeMillis() % 6283L) / 1000.0 * 2.2) * 0.65F : 0.0F;
 		BakedGeoModel bakedModel = getGeoModel().getBakedModel(getGeoModel().getModelResource(this.animatable));
 
 		if (bakedModel != null) {
 			if (playerModel != null) {
+				boolean isAuraOrPet = this.cosmetic.getAttachmentSlot() == AttachmentSlot.PET
+						|| this.cosmetic.getCategory() == CosmeticCategory.PET
+						|| this.cosmetic.getCategory() == CosmeticCategory.AURA;
+
 				bakedModel.getBone("anchor_head").ifPresent(b -> {
-					b.setRotX(-playerModel.head.pitch);
-					b.setRotY(-playerModel.head.yaw);
-					b.setRotZ(playerModel.head.roll);
-					b.setPosX(playerModel.head.pivotX);
-					b.setPosY(playerModel.head.pivotY - customOffsetY);
-					b.setPosZ(playerModel.head.pivotZ);
+					if (!isFloating) {
+						b.setRotX(b.getRotX() - playerModel.head.pitch);
+						b.setRotY(b.getRotY() - playerModel.head.yaw);
+						b.setRotZ(b.getRotZ() + playerModel.head.roll);
+					} else {
+						b.setRotY(b.getRotY() - playerModel.head.yaw);
+					}
+					b.setPosX(b.getPosX() + playerModel.head.pivotX);
+					b.setPosY(b.getPosY() + playerModel.head.pivotY - customOffsetY - hoverBobY);
+					b.setPosZ(b.getPosZ() + playerModel.head.pivotZ + customOffsetZ);
 				});
 				bakedModel.getBone("anchor_body").ifPresent(b -> {
-					if (this.cosmetic.getAttachmentSlot() != AttachmentSlot.PET && this.cosmetic.getCategory() != CosmeticCategory.PET) {
-						b.setRotX(-playerModel.body.pitch);
-						b.setRotY(-playerModel.body.yaw);
-						b.setRotZ(playerModel.body.roll);
-						b.setPosX(playerModel.body.pivotX);
-						b.setPosY(playerModel.body.pivotY - customOffsetY);
-						b.setPosZ(playerModel.body.pivotZ);
-					} else if (playerModel.body.pivotY != 0.0F || playerModel.body.pivotZ != 0.0F) {
-						b.setPosX(0);
-						b.setPosY(playerModel.body.pivotY - customOffsetY);
-						b.setPosZ(playerModel.body.pivotZ);
+					if (!isAuraOrPet && !isFloating) {
+						b.setRotX(b.getRotX() - playerModel.body.pitch);
+						b.setRotY(b.getRotY() - playerModel.body.yaw);
+						b.setRotZ(b.getRotZ() + playerModel.body.roll);
+						b.setPosX(b.getPosX() + playerModel.body.pivotX);
+						b.setPosY(b.getPosY() + playerModel.body.pivotY - customOffsetY);
+						b.setPosZ(b.getPosZ() + playerModel.body.pivotZ + customOffsetZ);
+					} else {
+						b.setPosY(b.getPosY() + playerModel.body.pivotY - customOffsetY - hoverBobY);
+						b.setPosZ(b.getPosZ() + playerModel.body.pivotZ + customOffsetZ);
 					}
 				});
 				bakedModel.getBone("anchor_leftarm").ifPresent(b -> {
-					b.setRotX(-playerModel.leftArm.pitch);
-					b.setRotY(-playerModel.leftArm.yaw);
-					b.setRotZ(playerModel.leftArm.roll);
-					b.setPosX(playerModel.leftArm.pivotX - 5.0F);
-					b.setPosY(playerModel.leftArm.pivotY - 2.0F);
-					b.setPosZ(playerModel.leftArm.pivotZ);
+					b.setRotX(b.getRotX() - playerModel.leftArm.pitch);
+					b.setRotY(b.getRotY() - playerModel.leftArm.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.leftArm.roll);
+					b.setPosX(b.getPosX() + playerModel.leftArm.pivotX - 5.0F);
+					b.setPosY(b.getPosY() + playerModel.leftArm.pivotY - 2.0F);
+					b.setPosZ(b.getPosZ() + playerModel.leftArm.pivotZ);
 				});
 				bakedModel.getBone("anchor_rightarm").ifPresent(b -> {
-					b.setRotX(-playerModel.rightArm.pitch);
-					b.setRotY(-playerModel.rightArm.yaw);
-					b.setRotZ(playerModel.rightArm.roll);
-					b.setPosX(playerModel.rightArm.pivotX + 5.0F);
-					b.setPosY(playerModel.rightArm.pivotY - 2.0F);
-					b.setPosZ(playerModel.rightArm.pivotZ);
+					b.setRotX(b.getRotX() - playerModel.rightArm.pitch);
+					b.setRotY(b.getRotY() - playerModel.rightArm.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.rightArm.roll);
+					b.setPosX(b.getPosX() + playerModel.rightArm.pivotX + 5.0F);
+					b.setPosY(b.getPosY() + playerModel.rightArm.pivotY - 2.0F);
+					b.setPosZ(b.getPosZ() + playerModel.rightArm.pivotZ);
 				});
 				bakedModel.getBone("anchor_leftleg").ifPresent(b -> {
-					b.setRotX(-playerModel.leftLeg.pitch);
-					b.setRotY(-playerModel.leftLeg.yaw);
-					b.setRotZ(playerModel.leftLeg.roll);
-					b.setPosX(playerModel.leftLeg.pivotX - 1.9F);
-					b.setPosY(playerModel.leftLeg.pivotY - 12.0F);
-					b.setPosZ(playerModel.leftLeg.pivotZ);
+					b.setRotX(b.getRotX() - playerModel.leftLeg.pitch);
+					b.setRotY(b.getRotY() - playerModel.leftLeg.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.leftLeg.roll);
+					b.setPosX(b.getPosX() + playerModel.leftLeg.pivotX - 1.9F);
+					b.setPosY(b.getPosY() + playerModel.leftLeg.pivotY - 12.0F);
+					b.setPosZ(b.getPosZ() + playerModel.leftLeg.pivotZ);
 				});
 				bakedModel.getBone("anchor_rightleg").ifPresent(b -> {
-					b.setRotX(-playerModel.rightLeg.pitch);
-					b.setRotY(-playerModel.rightLeg.yaw);
-					b.setRotZ(playerModel.rightLeg.roll);
-					b.setPosX(playerModel.rightLeg.pivotX + 1.9F);
-					b.setPosY(playerModel.rightLeg.pivotY - 12.0F);
-					b.setPosZ(playerModel.rightLeg.pivotZ);
+					b.setRotX(b.getRotX() - playerModel.rightLeg.pitch);
+					b.setRotY(b.getRotY() - playerModel.rightLeg.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.rightLeg.roll);
+					b.setPosX(b.getPosX() + playerModel.rightLeg.pivotX + 1.9F);
+					b.setPosY(b.getPosY() + playerModel.rightLeg.pivotY - 12.0F);
+					b.setPosZ(b.getPosZ() + playerModel.rightLeg.pivotZ);
 				});
-			} else {
-				for (String anchorName : new String[]{"anchor_head", "anchor_body", "anchor_leftarm", "anchor_rightarm", "anchor_leftleg", "anchor_rightleg"}) {
-					bakedModel.getBone(anchorName).ifPresent(b -> {
-						b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-						b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-					});
-				}
 			}
 		}
 
@@ -191,12 +196,12 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 
 	@Override
 	public @Nullable RenderLayer getRenderType(GeoRenderState renderState, Identifier texture) {
-		// Use entityTranslucent so semi-transparent alpha gradients (axes, wings, auras, bandanas)
-		// render cleanly without black pixels or grazing-angle cutout fade.
+		// Keep entityCutoutNoCull so near-zero alpha noise in transparent cutouts stays invisible
+		// while flat quads (already normalized to single-face in GeckoLibDynamicBakeHelper) show cleanly from both sides.
 		//? if >=1.21.11 {
-		return RenderLayers.entityTranslucent(texture);
+		return RenderLayers.entityCutoutNoCull(texture);
 		//?} else {
-		/*return RenderLayer.getEntityTranslucent(texture);*/
+		/*return RenderLayer.getEntityCutoutNoCull(texture);*/
 		//?}
 	}
 
@@ -265,7 +270,12 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 			PlayerEntityModel playerModel
 	) {
 		int effectiveLight = this.cosmetic.getTransform().staticLighting() ? 0x00F000F0 : light;
-		float customOffsetY = this.cosmetic.getTransform().translateY();
+		float rawOffsetY = this.cosmetic.getTransform().translateY();
+		float customOffsetY = (Math.abs(rawOffsetY) > 0.0F && Math.abs(rawOffsetY) <= 1.5F) ? rawOffsetY * 16.0F : rawOffsetY;
+		float rawOffsetZ = this.cosmetic.getTransform().translateZ();
+		float customOffsetZ = (Math.abs(rawOffsetZ) > 0.0F && Math.abs(rawOffsetZ) <= 1.5F) ? rawOffsetZ * 16.0F : rawOffsetZ;
+		boolean isFloating = this.cosmetic.getTransform().floating();
+		float hoverBobY = isFloating ? (float) Math.sin((System.currentTimeMillis() % 6283L) / 1000.0 * 2.2) * 0.65F : 0.0F;
 
 		boolean isIsolated = playerState instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState;
 
@@ -274,22 +284,36 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 			boolean isAuraOrPet = this.cosmetic.getAttachmentSlot() == AttachmentSlot.PET
 					|| this.cosmetic.getCategory() == CosmeticCategory.PET
 					|| this.cosmetic.getCategory() == CosmeticCategory.AURA;
+			var bounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(this.cosmetic);
+			float torsoClearanceZ = (!isIsolated && !isAuraOrPet
+					&& this.cosmetic.getAttachmentSlot() == AttachmentSlot.BODY
+					&& this.cosmetic.getCategory() != CosmeticCategory.WINGS
+					&& bounds.spanZ() < 0.35F && Math.abs(bounds.centerZ()) < 0.14F)
+					? (bounds.centerZ() >= 0.0F ? 2.5F : -2.5F) : 0.0F;
 
-			// 1. Head (crowns, face masks, bandanas)
+			// 1. Head (crowns, halos, face masks, bandanas)
 			snapshots.ifPresent("anchor_head", s -> {
 				if (isIsolated) {
 					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
 					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
 				} else {
-					s.setRotation(
-							s.getRotX() - playerModel.head.pitch - s.getBone().baseRotX(),
-							s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
-							s.getRotZ() + playerModel.head.roll - s.getBone().baseRotZ()
-					);
+					if (!isFloating) {
+						s.setRotation(
+								s.getRotX() - playerModel.head.pitch - s.getBone().baseRotX(),
+								s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
+								s.getRotZ() + playerModel.head.roll - s.getBone().baseRotZ()
+						);
+					} else {
+						s.setRotation(
+								s.getRotX() - s.getBone().baseRotX(),
+								s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
+								s.getRotZ() - s.getBone().baseRotZ()
+						);
+					}
 					s.setTranslation(
 							s.getTranslateX() + playerModel.head.originX,
-							s.getTranslateY() + playerModel.head.originY - customOffsetY,
-							s.getTranslateZ() + playerModel.head.originZ
+							s.getTranslateY() + playerModel.head.originY - customOffsetY - hoverBobY,
+							s.getTranslateZ() + playerModel.head.originZ + customOffsetZ
 					);
 				}
 			});
@@ -299,7 +323,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 				if (isIsolated) {
 					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
 					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
-				} else if (!isAuraOrPet) {
+				} else if (!isAuraOrPet && !isFloating) {
 					s.setRotation(
 							s.getRotX() - playerModel.body.pitch - s.getBone().baseRotX(),
 							s.getRotY() - playerModel.body.yaw - s.getBone().baseRotY(),
@@ -308,14 +332,14 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 					s.setTranslation(
 							s.getTranslateX() + playerModel.body.originX,
 							s.getTranslateY() + playerModel.body.originY - customOffsetY,
-							s.getTranslateZ() + playerModel.body.originZ
+							s.getTranslateZ() + playerModel.body.originZ + torsoClearanceZ + customOffsetZ
 					);
 				} else {
-					// Auras and pets keep their animated spin/orbit intact, tracking crouch/offset only
+					// Auras, pets, and floating items hover upright cleanly without body pitch tilt
 					s.setTranslation(
 							s.getTranslateX(),
-							s.getTranslateY() + playerModel.body.originY - customOffsetY,
-							s.getTranslateZ() + playerModel.body.originZ
+							s.getTranslateY() + playerModel.body.originY - customOffsetY - hoverBobY,
+							s.getTranslateZ() + playerModel.body.originZ + customOffsetZ
 					);
 				}
 			});
@@ -392,7 +416,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 				}
 			});
 
-			// 5. Fallback for models without explicit anchor_* bones
+			// 5. Fallback for models without explicit anchor_* bones (note: -floorBoostY moves UP in pixel space)
 			boolean hasAnchorBones = snapshots.get("anchor_head").isPresent()
 					|| snapshots.get("anchor_body").isPresent()
 					|| snapshots.get("anchor_leftarm").isPresent()
@@ -402,7 +426,6 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 
 			if (!isIsolated && !hasAnchorBones) {
 				var model = passInfo.model();
-				var bounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(this.cosmetic);
 				float floorBoostY = bounds.centerY() < 0.85F ? 24.0F : 0.0F;
 				for (var topBone : model.topLevelBones()) {
 					String boneName = topBone.name();
@@ -410,15 +433,23 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 						AttachmentSlot slot = this.cosmetic.getAttachmentSlot();
 						CosmeticCategory cat = this.cosmetic.getCategory();
 						if (slot == AttachmentSlot.HEAD || cat == CosmeticCategory.HEADWEAR || cat == CosmeticCategory.FACE) {
-							s.setRotation(
-									s.getRotX() - playerModel.head.pitch - s.getBone().baseRotX(),
-									s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
-									s.getRotZ() + playerModel.head.roll - s.getBone().baseRotZ()
-							);
+							if (!isFloating) {
+								s.setRotation(
+										s.getRotX() - playerModel.head.pitch - s.getBone().baseRotX(),
+										s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
+										s.getRotZ() + playerModel.head.roll - s.getBone().baseRotZ()
+								);
+							} else {
+								s.setRotation(
+										s.getRotX() - s.getBone().baseRotX(),
+										s.getRotY() - playerModel.head.yaw - s.getBone().baseRotY(),
+										s.getRotZ() - s.getBone().baseRotZ()
+								);
+							}
 							s.setTranslation(
 									s.getTranslateX() + playerModel.head.originX,
-									s.getTranslateY() + playerModel.head.originY + floorBoostY - customOffsetY,
-									s.getTranslateZ() + playerModel.head.originZ
+									s.getTranslateY() + playerModel.head.originY - floorBoostY - customOffsetY - hoverBobY,
+									s.getTranslateZ() + playerModel.head.originZ + customOffsetZ
 							);
 						} else if (slot == AttachmentSlot.ARMS || cat == CosmeticCategory.FISTS) {
 							boolean left = boneName.toLowerCase().contains("left");
@@ -430,7 +461,7 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 							);
 							s.setTranslation(
 									s.getTranslateX() + arm.originX + (left ? -5.0F : 5.0F),
-									s.getTranslateY() + arm.originY - 2.0F + floorBoostY,
+									s.getTranslateY() + arm.originY - 2.0F - floorBoostY,
 									s.getTranslateZ() + arm.originZ
 							);
 						} else if (slot == AttachmentSlot.LEGS || cat == CosmeticCategory.BOOTS) {
@@ -446,11 +477,11 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 									s.getTranslateY() + leg.originY - 12.0F,
 									s.getTranslateZ() + leg.originZ
 							);
-						} else if (isAuraOrPet) {
+						} else if (isAuraOrPet || isFloating) {
 							s.setTranslation(
 									s.getTranslateX(),
-									s.getTranslateY() + playerModel.body.originY + (cat == CosmeticCategory.PET ? floorBoostY : 0.0F) - customOffsetY,
-									s.getTranslateZ() + playerModel.body.originZ
+									s.getTranslateY() + playerModel.body.originY - (cat == CosmeticCategory.PET ? floorBoostY : 0.0F) - customOffsetY - hoverBobY,
+									s.getTranslateZ() + playerModel.body.originZ + customOffsetZ
 							);
 						} else {
 							s.setRotation(
@@ -460,8 +491,8 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 							);
 							s.setTranslation(
 									s.getTranslateX() + playerModel.body.originX,
-									s.getTranslateY() + playerModel.body.originY + floorBoostY - customOffsetY,
-									s.getTranslateZ() + playerModel.body.originZ + (cat == CosmeticCategory.BACK || cat == CosmeticCategory.WINGS ? 2.5F : 0.0F)
+									s.getTranslateY() + playerModel.body.originY - floorBoostY - customOffsetY,
+									s.getTranslateZ() + playerModel.body.originZ + torsoClearanceZ + customOffsetZ + (cat == CosmeticCategory.BACK || cat == CosmeticCategory.WINGS ? 2.5F : 0.0F)
 							);
 						}
 					});
@@ -472,88 +503,77 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 		performRenderPass(this.animatable, playerState, matrices, queue, camera, effectiveLight, 0, boneUpdater);
 		//?} else if <=1.21.10 && >=1.21.5 {
 		/*RenderModelPositioner<GeoRenderState> positioner = RenderModelPositioner.add(null, (renderState, bakedModel) -> {
+			boolean isAuraOrPet = this.cosmetic.getAttachmentSlot() == AttachmentSlot.PET
+					|| this.cosmetic.getCategory() == CosmeticCategory.PET
+					|| this.cosmetic.getCategory() == CosmeticCategory.AURA;
+
 			bakedModel.getBone("anchor_head").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else {
-					b.setRotX(-playerModel.head.pitch);
-					b.setRotY(-playerModel.head.yaw);
-					b.setRotZ(playerModel.head.roll);
-					b.setPosX(playerModel.head.originX);
-					b.setPosY(playerModel.head.originY - customOffsetY);
-					b.setPosZ(playerModel.head.originZ);
+				if (!isIsolated) {
+					if (!isFloating) {
+						b.setRotX(b.getRotX() - playerModel.head.pitch);
+						b.setRotY(b.getRotY() - playerModel.head.yaw);
+						b.setRotZ(b.getRotZ() + playerModel.head.roll);
+					} else {
+						b.setRotY(b.getRotY() - playerModel.head.yaw);
+					}
+					b.setPosX(b.getPosX() + playerModel.head.originX);
+					b.setPosY(b.getPosY() + playerModel.head.originY - customOffsetY - hoverBobY);
+					b.setPosZ(b.getPosZ() + playerModel.head.originZ + customOffsetZ);
 				}
 			});
 			bakedModel.getBone("anchor_body").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else if (this.cosmetic.getAttachmentSlot() != AttachmentSlot.PET && this.cosmetic.getCategory() != CosmeticCategory.PET) {
-					b.setRotX(-playerModel.body.pitch);
-					b.setRotY(-playerModel.body.yaw);
-					b.setRotZ(playerModel.body.roll);
-					b.setPosX(playerModel.body.originX);
-					b.setPosY(playerModel.body.originY - customOffsetY);
-					b.setPosZ(playerModel.body.originZ);
-				} else {
-					if (playerModel.body.originY != 0.0F || playerModel.body.originZ != 0.0F) {
-						b.setPosX(0);
-						b.setPosY(playerModel.body.originY - customOffsetY);
-						b.setPosZ(playerModel.body.originZ);
+				if (!isIsolated) {
+					if (!isAuraOrPet && !isFloating) {
+						b.setRotX(b.getRotX() - playerModel.body.pitch);
+						b.setRotY(b.getRotY() - playerModel.body.yaw);
+						b.setRotZ(b.getRotZ() + playerModel.body.roll);
+						b.setPosX(b.getPosX() + playerModel.body.originX);
+						b.setPosY(b.getPosY() + playerModel.body.originY - customOffsetY);
+						b.setPosZ(b.getPosZ() + playerModel.body.originZ + customOffsetZ);
+					} else {
+						b.setPosY(b.getPosY() + playerModel.body.originY - customOffsetY - hoverBobY);
+						b.setPosZ(b.getPosZ() + playerModel.body.originZ + customOffsetZ);
 					}
 				}
 			});
 			bakedModel.getBone("anchor_leftarm").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else {
-					b.setRotX(-playerModel.leftArm.pitch);
-					b.setRotY(-playerModel.leftArm.yaw);
-					b.setRotZ(playerModel.leftArm.roll);
-					b.setPosX(playerModel.leftArm.originX - 5.0F);
-					b.setPosY(playerModel.leftArm.originY - 2.0F);
-					b.setPosZ(playerModel.leftArm.originZ);
+				if (!isIsolated) {
+					b.setRotX(b.getRotX() - playerModel.leftArm.pitch);
+					b.setRotY(b.getRotY() - playerModel.leftArm.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.leftArm.roll);
+					b.setPosX(b.getPosX() + playerModel.leftArm.originX - 5.0F);
+					b.setPosY(b.getPosY() + playerModel.leftArm.originY - 2.0F);
+					b.setPosZ(b.getPosZ() + playerModel.leftArm.originZ);
 				}
 			});
 			bakedModel.getBone("anchor_rightarm").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else {
-					b.setRotX(-playerModel.rightArm.pitch);
-					b.setRotY(-playerModel.rightArm.yaw);
-					b.setRotZ(playerModel.rightArm.roll);
-					b.setPosX(playerModel.rightArm.originX + 5.0F);
-					b.setPosY(playerModel.rightArm.originY - 2.0F);
-					b.setPosZ(playerModel.rightArm.originZ);
+				if (!isIsolated) {
+					b.setRotX(b.getRotX() - playerModel.rightArm.pitch);
+					b.setRotY(b.getRotY() - playerModel.rightArm.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.rightArm.roll);
+					b.setPosX(b.getPosX() + playerModel.rightArm.originX + 5.0F);
+					b.setPosY(b.getPosY() + playerModel.rightArm.originY - 2.0F);
+					b.setPosZ(b.getPosZ() + playerModel.rightArm.originZ);
 				}
 			});
 			bakedModel.getBone("anchor_leftleg").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else {
-					b.setRotX(-playerModel.leftLeg.pitch);
-					b.setRotY(-playerModel.leftLeg.yaw);
-					b.setRotZ(playerModel.leftLeg.roll);
-					b.setPosX(playerModel.leftLeg.originX - 1.9F);
-					b.setPosY(playerModel.leftLeg.originY - 12.0F);
-					b.setPosZ(playerModel.leftLeg.originZ);
+				if (!isIsolated) {
+					b.setRotX(b.getRotX() - playerModel.leftLeg.pitch);
+					b.setRotY(b.getRotY() - playerModel.leftLeg.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.leftLeg.roll);
+					b.setPosX(b.getPosX() + playerModel.leftLeg.originX - 1.9F);
+					b.setPosY(b.getPosY() + playerModel.leftLeg.originY - 12.0F);
+					b.setPosZ(b.getPosZ() + playerModel.leftLeg.originZ);
 				}
 			});
 			bakedModel.getBone("anchor_rightleg").ifPresent(b -> {
-				if (isIsolated) {
-					b.setRotX(0); b.setRotY(0); b.setRotZ(0);
-					b.setPosX(0); b.setPosY(0); b.setPosZ(0);
-				} else {
-					b.setRotX(-playerModel.rightLeg.pitch);
-					b.setRotY(-playerModel.rightLeg.yaw);
-					b.setRotZ(playerModel.rightLeg.roll);
-					b.setPosX(playerModel.rightLeg.originX + 1.9F);
-					b.setPosY(playerModel.rightLeg.originY - 12.0F);
-					b.setPosZ(playerModel.rightLeg.originZ);
+				if (!isIsolated) {
+					b.setRotX(b.getRotX() - playerModel.rightLeg.pitch);
+					b.setRotY(b.getRotY() - playerModel.rightLeg.yaw);
+					b.setRotZ(b.getRotZ() + playerModel.rightLeg.roll);
+					b.setPosX(b.getPosX() + playerModel.rightLeg.originX + 1.9F);
+					b.setPosY(b.getPosY() + playerModel.rightLeg.originY - 12.0F);
+					b.setPosZ(b.getPosZ() + playerModel.rightLeg.originZ);
 				}
 			});
 		});

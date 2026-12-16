@@ -129,9 +129,11 @@ public final class CosmeticPackageLoader {
 			throw new IOException("Texture file '" + manifest.texturePath() + "' not found in package " + id);
 		}
 
-		// Register texture dynamically
+		// Register texture dynamically (slicing vertical PNG spritesheets when texture_frames > 1)
 		try {
-			CosmeticTextureManager.getInstance().loadFromFile(id, textureFile);
+			CosmeticTextureManager.getInstance().loadFromFile(
+					id, textureFile, manifest.textureFrames(), manifest.textureFrameDurationMs()
+			);
 		} catch (Throwable t) {
 			Cozmetics.LOGGER.warn("Could not register texture for '{}': {}", id, t.getMessage());
 		}
@@ -154,6 +156,7 @@ public final class CosmeticPackageLoader {
 		CosmeticDefinition.Builder builder = CosmeticDefinition.builder(id, category, name)
 				.model(id)
 				.texture(id)
+				.textureFrames(manifest.textureFrames(), manifest.textureFrameDurationMs())
 				.slot(manifest.slot())
 				.transform(manifest.transform());
 

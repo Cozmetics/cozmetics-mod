@@ -57,8 +57,9 @@ public final class GeckoLibDynamicBakeHelper {
 	}
 
 	/**
-	 * Clones and normalizes geometry JSON so 0-thickness flat quads get a tiny inflate (0.005)
-	 * to prevent front/back Z-fighting black speckles on wings, capes, and blades.
+	 * Clones and normalizes geometry JSON so 0-thickness flat quads render as a single
+	 * double-sided face (with entityCutoutNoCull) instead of coplanar front+back Z-fighting
+	 * or showing an unpainted back face.
 	 */
 	private static JsonObject normalizeFlatQuads(JsonObject src) {
 		JsonObject copy = src.deepCopy();
@@ -92,12 +93,48 @@ public final class GeckoLibDynamicBakeHelper {
 				if (!cube.has("size") || !cube.get("size").isJsonArray()) continue;
 				JsonArray sz = cube.getAsJsonArray("size");
 				if (sz.size() < 3) continue;
-				boolean hasZero = Math.abs(sz.get(0).getAsDouble()) < 0.001
-						|| Math.abs(sz.get(1).getAsDouble()) < 0.001
-						|| Math.abs(sz.get(2).getAsDouble()) < 0.001;
-				double inf = cube.has("inflate") && !cube.get("inflate").isJsonNull() ? cube.get("inflate").getAsDouble() : 0.0;
-				if (hasZero && Math.abs(inf) < 0.0001) {
-					cube.addProperty("inflate", 0.005);
+
+				double sx = sz.get(0).getAsDouble();
+				double sy = sz.get(1).getAsDouble();
+				double szVal = sz.get(2).getAsDouble();
+				boolean zeroX = Math.abs(sx) < 0.001;
+				boolean zeroY = Math.abs(sy) < 0.001;
+				boolean zeroZ = Math.abs(szVal) < 0.001;
+				if (!zeroX && !zeroY && !zeroZ) continue;
+
+				JsonElement uvEl = cube.get("uv");
+				if (uvEl == null || uvEl.isJsonNull()) continue;
+
+				if (uvEl.isJsonArray()) {
+					// Convert box_uv on 0-thickness cube into a single painted face so the unpainted
+					// opposite face doesn't Z-fight or cover the transparent front face.
+					JsonArray uvArr = uvEl.getAsJsonArray();
+					if (uvArr.size() < 2) continue;
+					double u = uvArr.get(0).getAsDouble();
+					double v = uvArr.get(1).getAsDouble();
+					String primaryFace = zeroZ ? "north" : (zeroX ? "east" : "up");
+					double uvW = zeroZ ? sx : (zeroX ? szVal : sx);
+					double uvH = zeroZ ? sy : (zeroX ? sy : szVal);
+
+					JsonObject faceObj = new JsonObject();
+					JsonArray fUv = new JsonArray();
+					fUv.add(u);
+					fUv.add(v);
+					JsonArray fSize = new JsonArray();
+					fSize.add(uvW);
+					fSize.add(uvH);
+					faceObj.add("uv", fUv);
+					faceObj.add("uv_size", fSize);
+
+					JsonObject perFace = new JsonObject();
+					perFace.add(primaryFace, faceObj);
+					cube.add("uv", perFace);
+				} else if (uvEl.isJsonObject()) {
+					// If both coplanar opposite faces exist on a 0-thickness plane, keep only the primary one
+					JsonObject perFace = uvEl.getAsJsonObject();
+					if (zeroZ && perFace.has("north") && perFace.has("south")) perFace.remove("south");
+					if (zeroX && perFace.has("east") && perFace.has("west")) perFace.remove("west");
+					if (zeroY && perFace.has("up") && perFace.has("down")) perFace.remove("down");
 				}
 			}
 		}

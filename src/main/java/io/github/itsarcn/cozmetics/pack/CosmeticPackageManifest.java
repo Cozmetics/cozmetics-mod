@@ -27,11 +27,25 @@ public record CosmeticPackageManifest(
 		String version,
 		String modelPath,
 		String texturePath,
+		int textureFrames,
+		int textureFrameDurationMs,
 		@Nullable String animationPath,
 		@Nullable String idleAnimationName,
 		AttachmentSlot slot,
 		AttachmentTransform transform
 ) {
+	public CosmeticPackageManifest(
+			Identifier id,
+			String version,
+			String modelPath,
+			String texturePath,
+			@Nullable String animationPath,
+			@Nullable String idleAnimationName,
+			AttachmentSlot slot,
+			AttachmentTransform transform
+	) {
+		this(id, version, modelPath, texturePath, 1, 100, animationPath, idleAnimationName, slot, transform);
+	}
 
 	public static CosmeticPackageManifest parse(String jsonString) {
 		JsonObject json = JsonParser.parseString(jsonString).getAsJsonObject();
@@ -62,6 +76,10 @@ public record CosmeticPackageManifest(
 			throw new IllegalArgumentException("Manifest missing required 'texture' field");
 		}
 
+		int textureFrames = json.has("texture_frames") ? Math.max(1, json.get("texture_frames").getAsInt()) : 1;
+		int textureFrameDurationMs = json.has("texture_frame_duration_ms")
+				? Math.max(20, json.get("texture_frame_duration_ms").getAsInt()) : 100;
+
 		String animationPath = json.has("animation") && !json.get("animation").isJsonNull()
 				? json.get("animation").getAsString() : null;
 
@@ -80,9 +98,11 @@ public record CosmeticPackageManifest(
 		if (json.has("transform") && json.get("transform").isJsonObject()) {
 			JsonObject t = json.getAsJsonObject("transform");
 			float translateY = t.has("translate_y") ? t.get("translate_y").getAsFloat() : 0.0f;
+			float translateZ = t.has("translate_z") ? t.get("translate_z").getAsFloat() : 0.0f;
 			float scale = t.has("scale") ? t.get("scale").getAsFloat() : 1.0f;
 			boolean staticLighting = t.has("static_lighting") && t.get("static_lighting").getAsBoolean();
-			transform = new AttachmentTransform(translateY, scale, staticLighting);
+			boolean floating = t.has("floating") && t.get("floating").getAsBoolean();
+			transform = new AttachmentTransform(translateY, translateZ, scale, staticLighting, floating);
 		}
 
 		return new CosmeticPackageManifest(
@@ -90,6 +110,8 @@ public record CosmeticPackageManifest(
 				version,
 				modelPath,
 				texturePath,
+				textureFrames,
+				textureFrameDurationMs,
 				animationPath,
 				idleAnim,
 				slot,
@@ -103,6 +125,10 @@ public record CosmeticPackageManifest(
 		json.addProperty("version", version);
 		json.addProperty("model", modelPath);
 		json.addProperty("texture", texturePath);
+		if (textureFrames > 1) {
+			json.addProperty("texture_frames", textureFrames);
+			json.addProperty("texture_frame_duration_ms", textureFrameDurationMs);
+		}
 		if (animationPath != null) {
 			json.addProperty("animation", animationPath);
 		}
@@ -113,8 +139,14 @@ public record CosmeticPackageManifest(
 
 		JsonObject t = new JsonObject();
 		t.addProperty("translate_y", transform.translateY());
+		if (transform.translateZ() != 0.0f) {
+			t.addProperty("translate_z", transform.translateZ());
+		}
 		t.addProperty("scale", transform.scale());
 		t.addProperty("static_lighting", transform.staticLighting());
+		if (transform.floating()) {
+			t.addProperty("floating", true);
+		}
 		json.add("transform", t);
 
 		return json;

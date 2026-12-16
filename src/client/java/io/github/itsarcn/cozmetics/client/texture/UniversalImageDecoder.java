@@ -286,13 +286,16 @@ public final class UniversalImageDecoder {
 
 					if (duration <= 0) duration = 100;
 
-					// Composite onto canvas
+					// Normalize sub-frame to TYPE_INT_ARGB before compositing (fixes ABGR/ICCP glitching)
+					BufferedImage argbFrame = copyImage(frameSubImage);
+
+					// Match Cosmetica's Clear + SrcOver compositing when blend == false
 					if (!blend) {
-						g2d.setComposite(AlphaComposite.Src);
-					} else {
-						g2d.setComposite(AlphaComposite.SrcOver);
+						g2d.setComposite(AlphaComposite.Clear);
+						g2d.fillRect(x, y, boundW, boundH);
 					}
-					g2d.drawImage(frameSubImage, x, y, boundW, boundH, null);
+					g2d.setComposite(AlphaComposite.SrcOver);
+					g2d.drawImage(argbFrame, x, y, boundW, boundH, null);
 
 					// Snapshot composite frame
 					NativeImage frameNative = toNativeImage(canvas);

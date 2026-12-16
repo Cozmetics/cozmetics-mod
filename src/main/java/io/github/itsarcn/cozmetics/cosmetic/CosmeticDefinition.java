@@ -188,9 +188,11 @@ public record CosmeticDefinition(
 		if (json.has("transform") && json.get("transform").isJsonObject()) {
 			com.google.gson.JsonObject tObj = json.getAsJsonObject("transform");
 			float translateY = tObj.has("translate_y") ? tObj.get("translate_y").getAsFloat() : 0.0f;
+			float translateZ = tObj.has("translate_z") ? tObj.get("translate_z").getAsFloat() : 0.0f;
 			float scale = tObj.has("scale") ? tObj.get("scale").getAsFloat() : 1.0f;
 			boolean staticLight = tObj.has("static_lighting") && tObj.get("static_lighting").getAsBoolean();
-			builder.transform(new AttachmentTransform(translateY, scale, staticLight));
+			boolean floating = tObj.has("floating") && tObj.get("floating").getAsBoolean();
+			builder.transform(new AttachmentTransform(translateY, translateZ, scale, staticLight, floating));
 		}
 
 		return builder.build();
@@ -220,8 +222,14 @@ public record CosmeticDefinition(
 		if (this.transform != null && this.transform != AttachmentTransform.DEFAULT) {
 			com.google.gson.JsonObject tObj = new com.google.gson.JsonObject();
 			tObj.addProperty("translate_y", this.transform.translateY());
+			if (this.transform.translateZ() != 0.0f) {
+				tObj.addProperty("translate_z", this.transform.translateZ());
+			}
 			tObj.addProperty("scale", this.transform.scale());
 			tObj.addProperty("static_lighting", this.transform.staticLighting());
+			if (this.transform.floating()) {
+				tObj.addProperty("floating", true);
+			}
 			json.add("transform", tObj);
 		}
 		return json;

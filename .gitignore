@@ -29,3 +29,6 @@ logs/
 
 # Raw asset source files
 assets-desgins/
+
+# Local reference repositories
+reference/
