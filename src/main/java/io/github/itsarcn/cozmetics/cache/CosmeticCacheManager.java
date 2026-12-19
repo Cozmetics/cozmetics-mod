@@ -5,7 +5,11 @@ import com.google.gson.JsonParser;
 import io.github.itsarcn.cozmetics.Cozmetics;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;

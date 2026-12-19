@@ -8,7 +8,11 @@ import io.github.itsarcn.cozmetics.api.LocalDevelopmentCatalogueProvider;
 import io.github.itsarcn.cozmetics.api.LocalEquippedCosmeticsProvider;
 import io.github.itsarcn.cozmetics.client.config.CosmeticConfig;
 import io.github.itsarcn.cozmetics.cosmetic.*;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -266,11 +270,11 @@ public class CosmeticsEngineTest {
 
 		// Test Wings dynamic slot configuration
 		Cosmetic wings = new CosmeticDefinition.Builder(
-				net.minecraft.util.Identifier.of("cozmetics:test_wings"),
+				Cozmetics.parseId("cozmetics:test_wings"),
 				CosmeticCategory.WINGS,
 				"Dragon Wings"
-		).model(net.minecraft.util.Identifier.of("cozmetics:geo_wings"))
-		 .texture(net.minecraft.util.Identifier.of("cozmetics:tex_wings"))
+		).model(Cozmetics.parseId("cozmetics:geo_wings"))
+		 .texture(Cozmetics.parseId("cozmetics:tex_wings"))
 		 .build();
 
 		var wingBounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(wings);
@@ -280,11 +284,11 @@ public class CosmeticsEngineTest {
 
 		// Test Pet dynamic slot configuration
 		Cosmetic pet = new CosmeticDefinition.Builder(
-				net.minecraft.util.Identifier.of("cozmetics:test_pet"),
+				Cozmetics.parseId("cozmetics:test_pet"),
 				CosmeticCategory.PET,
 				"Baby Dragon Pet"
-		).model(net.minecraft.util.Identifier.of("cozmetics:geo_pet"))
-		 .texture(net.minecraft.util.Identifier.of("cozmetics:tex_pet"))
+		).model(Cozmetics.parseId("cozmetics:geo_pet"))
+		 .texture(Cozmetics.parseId("cozmetics:tex_pet"))
 		 .build();
 
 		var petBounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(pet);
@@ -294,11 +298,11 @@ public class CosmeticsEngineTest {
 
 		// Test Arms (fists)
 		Cosmetic fists = new CosmeticDefinition.Builder(
-				net.minecraft.util.Identifier.of("cozmetics:test_fists"),
+				Cozmetics.parseId("cozmetics:test_fists"),
 				CosmeticCategory.FISTS,
 				"RGB Fists"
-		).model(net.minecraft.util.Identifier.of("cozmetics:geo_fists"))
-		 .texture(net.minecraft.util.Identifier.of("cozmetics:tex_fists"))
+		).model(Cozmetics.parseId("cozmetics:geo_fists"))
+		 .texture(Cozmetics.parseId("cozmetics:tex_fists"))
 		 .build();
 
 		var fistBounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(fists);
@@ -350,8 +354,8 @@ public class CosmeticsEngineTest {
 		CosmeticRegistry.clear();
 		var manager = new io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager(configPath);
 		assertTrue(manager.hasPendingEquipped());
-		assertTrue(manager.isCosmeticEquipped(Identifier.of("cozmetics:tails")));
-		assertTrue(manager.isCosmeticEquipped(Identifier.of("cozmetics:deamon_knight_healmet")));
+		assertTrue(manager.isCosmeticEquipped(Cozmetics.parseId("cozmetics:tails")));
+		assertTrue(manager.isCosmeticEquipped(Cozmetics.parseId("cozmetics:deamon_knight_healmet")));
 
 		// Saving while pending items haven't loaded yet must NOT wipe saved equipment
 		manager.save();
@@ -360,13 +364,13 @@ public class CosmeticsEngineTest {
 		assertEquals("cozmetics:deamon_knight_healmet", afterSave.equipped.get(CosmeticCategory.HEADWEAR.name()));
 
 		// Once packages finish loading, pending entries promote and preserve visibility state
-		Cosmetic tails = CosmeticDefinition.builder(Identifier.of("cozmetics:tails"), CosmeticCategory.BACK, "Tails")
-				.model(Identifier.of("cozmetics:tails"))
-				.texture(Identifier.of("cozmetics:tails"))
+		Cosmetic tails = CosmeticDefinition.builder(Cozmetics.parseId("cozmetics:tails"), CosmeticCategory.BACK, "Tails")
+				.model(Cozmetics.parseId("cozmetics:tails"))
+				.texture(Cozmetics.parseId("cozmetics:tails"))
 				.build();
-		Cosmetic helmet = CosmeticDefinition.builder(Identifier.of("cozmetics:deamon_knight_healmet"), CosmeticCategory.HEADWEAR, "Helmet")
-				.model(Identifier.of("cozmetics:deamon_knight_healmet"))
-				.texture(Identifier.of("cozmetics:deamon_knight_healmet"))
+		Cosmetic helmet = CosmeticDefinition.builder(Cozmetics.parseId("cozmetics:deamon_knight_healmet"), CosmeticCategory.HEADWEAR, "Helmet")
+				.model(Cozmetics.parseId("cozmetics:deamon_knight_healmet"))
+				.texture(Cozmetics.parseId("cozmetics:deamon_knight_healmet"))
 				.build();
 
 		manager.onCosmeticLoaded(tails);

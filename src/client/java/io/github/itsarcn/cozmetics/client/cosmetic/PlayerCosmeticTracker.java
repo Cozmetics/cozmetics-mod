@@ -7,8 +7,13 @@ import io.github.itsarcn.cozmetics.client.download.CosmeticAssetDownloader;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
+//? if >=26.1 {
+/*import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -49,8 +54,13 @@ public class PlayerCosmeticTracker {
 	 * automatically triggers an on-demand background asset package download.
 	 */
 	public @Nullable Cosmetic getEquipped(UUID playerUuid, CosmeticCategory category) {
+		//? if >=26.1 {
+		/*Minecraft client = Minecraft.getInstance();
+		if (client != null && client.player != null && client.player.getUUID().equals(playerUuid)) {*/
+		//?} else {
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client != null && client.player != null && client.player.getUuid().equals(playerUuid)) {
+		//?}
 			Cosmetic local = ClientCosmeticManager.getInstance().getEquipped(category);
 			if (local != null && ClientCosmeticManager.getInstance().isCosmeticVisible(local.getId())) {
 				return local;
@@ -194,7 +204,7 @@ public class PlayerCosmeticTracker {
 						Map<CosmeticCategory, Identifier> converted = new EnumMap<>(CosmeticCategory.class);
 						for (Map.Entry<CosmeticCategory, String> e : raw.entrySet()) {
 							try {
-								converted.put(e.getKey(), Identifier.of(e.getValue()));
+								converted.put(e.getKey(), io.github.itsarcn.cozmetics.Cozmetics.parseId(e.getValue()));
 							} catch (Exception ignored) {
 							}
 						}

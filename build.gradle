@@ -64,7 +64,8 @@ dependencies {
 	}
 
 	// Optional Mod Menu integration (compileOnly so there is no hard runtime dependency)
-	if (project.hasProperty("modmenu_version") && project.modmenu_version) {
+	def modMenuEnabled = sc.eval(sc.current.version, "<26.1") && project.hasProperty("modmenu_version") && project.modmenu_version && !project.modmenu_version.toString().trim().isEmpty()
+	if (modMenuEnabled) {
 		modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	}
 
@@ -95,12 +96,26 @@ processResources {
 	def version = project.version
 	def mcCompat = project.findProperty("mc_compat") ?: "${sc.current.version}"
 	def javaVer = project.findProperty("java_target") ?: "21"
+	def hasModMenu = sc.eval(sc.current.version, "<26.1") && project.hasProperty("modmenu_version") && project.modmenu_version && !project.modmenu_version.toString().trim().isEmpty()
 	inputs.property "version", version
 	inputs.property "mc_compat", mcCompat
 	inputs.property "java_version", javaVer
+	inputs.property "hasModMenu", hasModMenu
 
 	filesMatching("fabric.mod.json") {
 		expand "version": version, "mc_compat": mcCompat, "java_version": javaVer
+	}
+
+	def outDir = destinationDir
+	doLast {
+		if (!hasModMenu) {
+			def fmj = new File(outDir, "fabric.mod.json")
+			if (fmj.exists()) {
+				def txt = fmj.getText("UTF-8")
+				txt = txt.replaceAll(',\\s*"modmenu"\\s*:\\s*\\[[^\\]]*\\]', '')
+				fmj.setText(txt, "UTF-8")
+			}
+		}
 	}
 }
 

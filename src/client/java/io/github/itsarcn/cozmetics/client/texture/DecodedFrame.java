@@ -1,6 +1,10 @@
 package io.github.itsarcn.cozmetics.client.texture;
 
+//? if >=26.1 {
+/*import com.mojang.blaze3d.platform.NativeImage;*/
+//?} else {
 import net.minecraft.client.texture.NativeImage;
+//?}
 
 /**
  * A single decoded frame of a texture, containing the NativeImage pixel data

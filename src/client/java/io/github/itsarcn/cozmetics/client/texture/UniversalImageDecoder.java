@@ -1,7 +1,11 @@
 package io.github.itsarcn.cozmetics.client.texture;
 
 import io.github.itsarcn.cozmetics.Cozmetics;
+//? if >=26.1 {
+/*import com.mojang.blaze3d.platform.NativeImage;*/
+//?} else {
 import net.minecraft.client.texture.NativeImage;
+//?}
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 
@@ -516,7 +520,9 @@ public final class UniversalImageDecoder {
 		NativeImage ni = new NativeImage(NativeImage.Format.RGBA, w, h, false);
 		for (int y = 0; y < h; y++) {
 			for (int x = 0; x < w; x++) {
-				//? if <=1.21.4 {
+				//? if >=26.1 {
+				/*ni.setPixel(x, y, bi.getRGB(x, y));*/
+				//?} else if <=1.21.4 {
 				/*int argb = bi.getRGB(x, y);
 				int a = (argb >> 24) & 0xFF;
 				int r = (argb >> 16) & 0xFF;
@@ -560,7 +566,9 @@ public final class UniversalImageDecoder {
 		for (int y = 0; y < size; y++) {
 			for (int x = 0; x < size; x++) {
 				boolean check = ((x / 4) + (y / 4)) % 2 == 0;
-				//? if <=1.21.4 {
+				//? if >=26.1 {
+				/*placeholder.setPixel(x, y, check ? 0xFFFF00FF : 0xFF000000);*/
+				//?} else if <=1.21.4 {
 				/*placeholder.setColor(x, y, check ? 0xFFFF00FF : 0xFF000000);*/
 				//?} else {
 				placeholder.setColorArgb(x, y, check ? 0xFFFF00FF : 0xFF000000);

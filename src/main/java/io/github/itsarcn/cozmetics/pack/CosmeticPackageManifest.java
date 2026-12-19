@@ -1,11 +1,17 @@
 package io.github.itsarcn.cozmetics.pack;
 
+import io.github.itsarcn.cozmetics.Cozmetics;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.github.itsarcn.cozmetics.cosmetic.AttachmentSlot;
 import io.github.itsarcn.cozmetics.cosmetic.AttachmentTransform;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 import java.io.InputStream;
@@ -62,7 +68,7 @@ public record CosmeticPackageManifest(
 		if (idStr.isBlank()) {
 			throw new IllegalArgumentException("Manifest missing required 'id' field");
 		}
-		Identifier id = idStr.contains(":") ? Identifier.of(idStr) : Identifier.of("cozmetics", idStr);
+		Identifier id = idStr.contains(":") ? Cozmetics.parseId(idStr) : Cozmetics.idOf("cozmetics", idStr);
 
 		String version = json.has("version") ? json.get("version").getAsString() : "1.0.0";
 

@@ -2,7 +2,11 @@ package io.github.itsarcn.cozmetics.api;
 
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import java.util.Collection;
 import java.util.Optional;

@@ -10,7 +10,11 @@ import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import java.io.IOException;
 import java.net.URI;
@@ -186,7 +190,7 @@ public class CosmeticAssetDownloader {
 	 */
 	public CompletableFuture<Identifier> loadThumbnailAsync(CatalogItem item) {
 		Identifier id = item.id();
-		Identifier thumbId = Identifier.of(id.getNamespace(), "textures/thumbnails/" + id.getPath());
+		Identifier thumbId = Cozmetics.idOf(id.getNamespace(), "textures/thumbnails/" + id.getPath());
 
 		CompletableFuture<Identifier> ongoing = activeThumbnailDownloads.get(id);
 		if (ongoing != null && !ongoing.isDone()) {
@@ -272,7 +276,7 @@ public class CosmeticAssetDownloader {
 	}
 
 	public static Identifier getDefaultPlaceholderId() {
-		return Identifier.of("cozmetics", "textures/gui/placeholder.png");
+		return Cozmetics.idOf("cozmetics", "textures/gui/placeholder.png");
 	}
 }
 

@@ -9,7 +9,11 @@ import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticDefinition;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import java.io.InputStream;
 import java.io.InputStreamReader;

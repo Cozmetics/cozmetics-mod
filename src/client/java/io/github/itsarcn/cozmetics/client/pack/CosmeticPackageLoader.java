@@ -12,8 +12,13 @@ import io.github.itsarcn.cozmetics.cosmetic.CosmeticDefinition;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageManifest;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
+//? if >=26.1 {
+/*import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 import java.io.File;
@@ -181,6 +186,18 @@ public final class CosmeticPackageLoader {
 			}
 		};
 
+		//? if >=26.1 {
+		/*Minecraft client = null;
+		try {
+			client = Minecraft.getInstance();
+		} catch (Throwable ignored) {
+		}
+		if (client != null && !client.isSameThread()) {
+			client.submit(registerAction).get(15, java.util.concurrent.TimeUnit.SECONDS);
+		} else {
+			registerAction.run();
+		}*/
+		//?} else {
 		MinecraftClient client = null;
 		try {
 			client = MinecraftClient.getInstance();
@@ -191,6 +208,7 @@ public final class CosmeticPackageLoader {
 		} else {
 			registerAction.run();
 		}
+		//?}
 
 		Cozmetics.LOGGER.info("Successfully loaded and registered cosmetic '{}' ({}) from package", id, name);
 		return def;

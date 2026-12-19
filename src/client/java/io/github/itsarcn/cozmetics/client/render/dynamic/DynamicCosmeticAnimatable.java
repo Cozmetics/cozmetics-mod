@@ -1,6 +1,14 @@
 package io.github.itsarcn.cozmetics.client.render.dynamic;
 
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
+//? if >=26.1 {
+/*import com.geckolib.animatable.GeoAnimatable;
+import com.geckolib.animatable.instance.AnimatableInstanceCache;
+import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.animation.RawAnimation;
+import com.geckolib.util.GeckoLibUtil;*/
+//?} else {
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 //? if <=1.21.4 {
@@ -15,6 +23,7 @@ import software.bernie.geckolib.animation.AnimationController;
 //?}
 import software.bernie.geckolib.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
+//?}
 
 /**
  * Dynamic GeoAnimatable implementation for any Cosmetic.

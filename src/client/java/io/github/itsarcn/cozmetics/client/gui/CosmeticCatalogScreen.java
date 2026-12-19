@@ -1,5 +1,584 @@
 package io.github.itsarcn.cozmetics.client.gui;
 
+//? if >=26.1 {
+/*import io.github.itsarcn.cozmetics.Cozmetics;
+import io.github.itsarcn.cozmetics.catalog.CatalogItem;
+import io.github.itsarcn.cozmetics.client.McCompat;
+import io.github.itsarcn.cozmetics.client.catalog.CosmeticCatalogManager;
+import io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager;
+import io.github.itsarcn.cozmetics.client.download.CosmeticAssetDownloader;
+import io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds;
+import io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState;
+import io.github.itsarcn.cozmetics.client.texture.CosmeticTextureManager;
+import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
+import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
+import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
+import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.ObjectSelectionList;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import org.jspecify.annotations.Nullable;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+import java.util.*;
+
+public class CosmeticCatalogScreen extends Screen {
+	private final Screen parent;
+	private final CosmeticCatalogManager catalogManager = CosmeticCatalogManager.getInstance();
+	private final CosmeticAssetDownloader assetDownloader = CosmeticAssetDownloader.getInstance();
+
+	private EditBox searchField;
+	private CatalogListWidget listWidget;
+
+	@Nullable
+	private CosmeticCategory activeCategory = null; // null = "All"
+	private String searchQuery = "";
+	@Nullable
+	private CatalogItem selectedItem = null;
+
+	// 3D Preview Navigation (Pitch + Yaw rotation, Zoom)
+	private float previewRotationYaw = 0.0f;
+	private float previewRotationPitch = 0.0f;
+	private float previewZoom = 1.0f;
+	private boolean draggingPreview = false;
+	private double lastMouseX = 0;
+	private double lastMouseY = 0;
+
+	// Viewport Layout Columns
+	private int colLeftX, colLeftW;
+	private int colMidX, colMidW;
+	private int colRightX, colRightW;
+	private int contentTop, contentBottom;
+
+	// Preview Box boundaries
+	private int previewLeft, previewRight, previewTop, previewBottom;
+
+	public CosmeticCatalogScreen(@Nullable Screen parent) {
+		super(Component.literal("Cozmetics Catalogue"));
+		this.parent = parent;
+	}
+
+	private static void drawStroke(GuiGraphicsExtractor context, int x, int y, int w, int h, int color) {
+		context.fill(x, y, x + w, y + 1, color);
+		context.fill(x, y + h - 1, x + w, y + h, color);
+		context.fill(x, y + 1, x + 1, y + h - 1, color);
+		context.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
+	}
+
+	@Override
+	protected void init() {
+		super.init();
+
+		int margin = 10;
+		int headerH = 26;
+		int footerH = 34;
+
+		this.contentTop = headerH;
+		this.contentBottom = this.height - footerH;
+		int contentH = this.contentBottom - this.contentTop;
+
+		int availableW = this.width - (margin * 4);
+		this.colLeftW = (int) (availableW * 0.33f);
+		this.colRightW = (int) (availableW * 0.20f);
+		this.colMidW = availableW - this.colLeftW - this.colRightW;
+
+		this.colLeftX = margin;
+		this.colMidX = this.colLeftX + this.colLeftW + margin;
+		this.colRightX = this.colMidX + this.colMidW + margin;
+
+		this.previewLeft = this.colLeftX;
+		this.previewRight = this.colLeftX + this.colLeftW;
+		this.previewTop = this.contentTop + 2;
+		this.previewBottom = this.contentTop + (int) (contentH * 0.72f);
+
+		// 1. Center Search Field
+		int searchH = 18;
+		this.searchField = new EditBox(
+				this.font,
+				this.colMidX,
+				this.contentTop,
+				this.colMidW,
+				searchH,
+				Component.literal("Search cosmetics...")
+		);
+		this.searchField.setHint(Component.literal("§8Search name or #100..."));
+		this.searchField.setResponder(this::onSearchChanged);
+		addRenderableWidget(this.searchField);
+
+		// 2. Center Cosmetic Cards List
+		int listTop = this.contentTop + searchH + 4;
+		int listH = this.contentBottom - listTop;
+		this.listWidget = new CatalogListWidget(
+				this.minecraft,
+				this.colMidW,
+				listH,
+				listTop,
+				34
+		);
+		this.listWidget.updateSizeAndPosition(this.colMidW, listH, this.colMidX, listTop);
+		addRenderableWidget(this.listWidget);
+
+		// 3. Right Column: Category Filter Buttons
+		int btnY = this.contentTop;
+		int btnH = 18;
+		int btnSpacing = 20;
+
+		Button allBtn = Button.builder(
+				Component.literal(this.activeCategory == null ? "§e▶ All" : "All"),
+				btn -> selectCategory(null)
+		).bounds(this.colRightX, btnY, this.colRightW, btnH).build();
+		addRenderableWidget(allBtn);
+		btnY += btnSpacing;
+
+		for (CosmeticCategory cat : CosmeticCategory.values()) {
+			boolean isActive = this.activeCategory == cat;
+			String label = (isActive ? "§e▶ " : "") + cat.getDisplayName();
+			Button catBtn = Button.builder(
+					Component.literal(label),
+					btn -> selectCategory(cat)
+			).bounds(this.colRightX, btnY, this.colRightW, btnH).build();
+			addRenderableWidget(catBtn);
+			btnY += btnSpacing;
+		}
+
+		// 4. Bottom Footer Controls
+		int footerY = this.height - 26;
+
+		Button backBtn = Button.builder(Component.literal("Back"), btn -> onClose())
+				.bounds(margin, footerY, 80, 20)
+				.build();
+		addRenderableWidget(backBtn);
+
+		Button refreshBtn = Button.builder(Component.literal("↻ Refresh"), btn -> refreshCatalog())
+				.bounds(margin + 86, footerY, 80, 20)
+				.build();
+		addRenderableWidget(refreshBtn);
+
+		Button othersBtn = Button.builder(
+				Component.literal(getOthersToggleLabel()),
+				btn -> {
+					ClientCosmeticManager.getInstance().toggleShowOtherPlayers();
+					btn.setMessage(Component.literal(getOthersToggleLabel()));
+				}
+		).bounds(margin + 172, footerY, 96, 20).build();
+		addRenderableWidget(othersBtn);
+
+		// Action button on bottom right: Equip / Unequip selected cosmetic
+		Button actionBtn = Button.builder(
+				Component.literal(getSelectedActionLabel()),
+				btn -> toggleEquipSelected()
+		).bounds(this.width - margin - 120, footerY, 120, 20).build();
+		addRenderableWidget(actionBtn);
+
+		// Populate catalogue items
+		this.catalogManager.loadCachedCatalogue();
+		updateCatalogFilter();
+
+		if (this.selectedItem == null && !this.catalogManager.getCachedItems().isEmpty()) {
+			selectItem(this.catalogManager.getCachedItems().get(0));
+		} else if (this.catalogManager.getCachedItems().isEmpty()) {
+			refreshCatalog();
+		}
+	}
+
+	private String getOthersToggleLabel() {
+		return ClientCosmeticManager.getInstance().isShowOtherPlayers() ? "Others: §aON" : "Others: §cOFF";
+	}
+
+	private String getSelectedActionLabel() {
+		if (this.selectedItem == null) return "Equip";
+		return isEquipped(this.selectedItem) ? "§cUnequip" : "§aEquip";
+	}
+
+	private boolean isEquipped(CatalogItem item) {
+		return ClientCosmeticManager.getInstance().isCosmeticEquipped(item.id());
+	}
+
+	private void toggleEquipSelected() {
+		if (this.selectedItem == null) return;
+
+		if (isEquipped(this.selectedItem)) {
+			ClientCosmeticManager.getInstance().unequip(this.selectedItem.category());
+		} else {
+			ClientCosmeticManager.getInstance().equip(this.selectedItem.id(), this.selectedItem.category());
+		}
+
+		if (this.listWidget != null) {
+			this.listWidget.refresh();
+		}
+		rebuildWidgets();
+	}
+
+	private void selectCategory(@Nullable CosmeticCategory category) {
+		this.activeCategory = category;
+		rebuildWidgets();
+	}
+
+	private void onSearchChanged(String query) {
+		this.searchQuery = query;
+		updateCatalogFilter();
+	}
+
+	private void selectItem(CatalogItem item) {
+		this.selectedItem = item;
+		this.previewRotationYaw = 0.0f;
+		this.previewRotationPitch = 0.0f;
+		this.previewZoom = 1.0f;
+		this.assetDownloader.downloadAndLoadPackageAsync(item);
+	}
+
+	private void refreshCatalog() {
+		HttpCosmeticsClient.getInstance().syncCatalogue().whenComplete((count, ex) -> {
+			if (this.minecraft != null) {
+				this.minecraft.execute(() -> {
+					this.catalogManager.loadCachedCatalogue();
+					updateCatalogFilter();
+					if (this.selectedItem == null && !this.catalogManager.getCachedItems().isEmpty()) {
+						selectItem(this.catalogManager.getCachedItems().get(0));
+					}
+				});
+			}
+		});
+		updateCatalogFilter();
+	}
+
+	private void updateCatalogFilter() {
+		if (this.listWidget == null) return;
+
+		List<CatalogItem> filtered = this.catalogManager.filter(this.activeCategory, this.searchQuery);
+		this.listWidget.setItems(filtered);
+	}
+
+	@Override
+	public void onClose() {
+		if (this.minecraft != null) {
+			McCompat.setScreen(this.minecraft, this.parent);
+		}
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+		// Rendered manually in extractRenderState to match 1.21.11 visuals without extra blur
+	}
+
+	@Override
+	public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+		// 1. Dark ambient background tint
+		context.fill(0, 0, this.width, this.height, 0xEE111115);
+
+		// 2. Section Headers
+		int headerY = 12;
+		context.centeredText(this.font, Component.literal("Preview"), this.colLeftX + this.colLeftW / 2, headerY, 0xFFFFFFFF);
+		context.centeredText(this.font, Component.literal("Catalogue"), this.colMidX + this.colMidW / 2, headerY, 0xFFFFFFFF);
+		context.centeredText(this.font, Component.literal("Categories"), this.colRightX + this.colRightW / 2, headerY, 0xFFFFFFFF);
+
+		// 3. Isolated 3D Preview Sidebar Container (Left column)
+		int previewW = this.previewRight - this.previewLeft;
+		int previewH = this.previewBottom - this.previewTop;
+
+		context.fill(this.previewLeft, this.previewTop, this.previewRight, this.previewBottom, 0x44000000);
+		drawStroke(context, this.previewLeft, this.previewTop, previewW, previewH, 0x33AAAAAA);
+
+		// Render 3D Isolated Model
+		renderIsolatedPreview(context, delta);
+
+		// 4. Render Selected Item Metadata below 3D preview
+		if (this.selectedItem != null) {
+			int textX = this.previewLeft + 4;
+			int textY = this.previewBottom + 4;
+
+			String numPrefix = this.selectedItem.cosmeticNumber() != null ? ("#" + this.selectedItem.cosmeticNumber() + " ") : "";
+			String name = numPrefix + this.selectedItem.name();
+			if (this.font.width(name) > previewW - 8) {
+				name = this.font.plainSubstrByWidth(name, previewW - 12) + "...";
+			}
+			context.text(this.font, Component.literal("§l" + name), textX, textY, 0xFFFFFFFF);
+			context.text(this.font, Component.literal("§7Category: §f" + this.selectedItem.category().getDisplayName()), textX, textY + 11, 0xFFAAAAAA);
+			context.text(this.font, Component.literal("§7By: §e" + this.selectedItem.author()), textX, textY + 22, 0xFF888888);
+
+			if (!this.selectedItem.description().isBlank()) {
+				String desc = this.selectedItem.description();
+				if (this.font.width(desc) > previewW - 8) {
+					desc = this.font.plainSubstrByWidth(desc, previewW - 12) + "...";
+				}
+				context.text(this.font, Component.literal("§8" + desc), textX, textY + 33, 0xFF777777);
+			}
+		} else {
+			context.centeredText(this.font, Component.literal("§7No cosmetic selected"), this.previewLeft + previewW / 2, this.previewTop + previewH / 2, 0xFF888888);
+		}
+
+		// 5. Render Child Widgets (search, catalog list, category buttons, footers)
+		super.extractRenderState(context, mouseX, mouseY, delta);
+	}
+
+	private void renderIsolatedPreview(GuiGraphicsExtractor context, float delta) {
+		int previewW = this.previewRight - this.previewLeft;
+		int previewH = this.previewBottom - this.previewTop;
+
+		if (this.selectedItem == null) {
+			return;
+		}
+
+		Optional<Cosmetic> cosmeticOpt = CosmeticRegistry.get(this.selectedItem.id());
+		if (cosmeticOpt.isEmpty()) {
+			CosmeticCatalogManager.DownloadState state = catalogManager.getDownloadState(this.selectedItem.id());
+			String statusText = switch (state) {
+				case DOWNLOADING -> "§eDownloading 3D Model...";
+				case FAILED -> "§cFailed to load model";
+				default -> "§7Click to load preview";
+			};
+			context.centeredText(this.font, Component.literal(statusText), this.previewLeft + previewW / 2, this.previewTop + previewH / 2, 0xFFAAAAAA);
+			return;
+		}
+
+		Cosmetic cosmetic = cosmeticOpt.get();
+		IsolatedCosmeticRenderState state = new IsolatedCosmeticRenderState(cosmetic, false);
+		CosmeticModelBounds bounds = CosmeticModelBounds.get(cosmetic);
+
+		float minDimension = Math.min(previewW, previewH);
+		float targetPixels = minDimension * 0.65f;
+		float effectiveSpan = Math.max(0.45f, bounds.maxSpan());
+		int baseSize = (int) Math.max(25, Math.min(160, targetPixels / effectiveSpan));
+		int previewSize = (int) Math.max(20, Math.min(240, (int) (baseSize * this.previewZoom)));
+
+		Quaternionf rotation = new Quaternionf().rotateZ((float) Math.PI);
+		rotation.rotateX((float) Math.toRadians(this.previewRotationPitch));
+		rotation.rotateY((float) Math.toRadians(this.previewRotationYaw));
+
+		Vector3f offset = state.getIsolatedPreviewOffset();
+
+		context.entity(
+				state,
+				(float) previewSize,
+				offset,
+				rotation,
+				new Quaternionf(),
+				this.previewLeft + 2,
+				this.previewTop + 2,
+				this.previewRight - 2,
+				this.previewBottom - 2
+		);
+
+		context.centeredText(
+				this.font,
+				Component.literal("§8◀ Drag to Rotate 360° • Scroll Zoom ▶"),
+				this.previewLeft + previewW / 2,
+				this.previewBottom - 12,
+				0xFF555555
+		);
+	}
+
+	@Override
+	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+		if (event.x() >= this.previewLeft && event.x() <= this.previewRight
+				&& event.y() >= this.previewTop && event.y() <= this.previewBottom) {
+			if (doubleClick) {
+				this.previewZoom = 1.0f;
+				this.previewRotationYaw = 0.0f;
+				this.previewRotationPitch = 0.0f;
+				return true;
+			}
+			this.draggingPreview = true;
+			this.lastMouseX = event.x();
+			this.lastMouseY = event.y();
+			return true;
+		}
+		return super.mouseClicked(event, doubleClick);
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		this.draggingPreview = false;
+		return super.mouseReleased(event);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double deltaX, double deltaY) {
+		if (this.draggingPreview) {
+			this.previewRotationYaw += (float) (event.x() - this.lastMouseX) * 1.35f;
+			this.previewRotationPitch = Math.max(-85.0f, Math.min(85.0f, this.previewRotationPitch + (float) (event.y() - this.lastMouseY) * 0.90f));
+			this.lastMouseX = event.x();
+			this.lastMouseY = event.y();
+			return true;
+		}
+		return super.mouseDragged(event, deltaX, deltaY);
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+		if (mouseX >= this.previewLeft && mouseX <= this.previewRight
+				&& mouseY >= this.previewTop && mouseY <= this.previewBottom) {
+			this.previewZoom = (float) Math.max(0.35f, Math.min(5.5f, this.previewZoom + (float) verticalAmount * 0.15f));
+			return true;
+		}
+		return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+	}
+
+	public class CatalogListWidget extends ObjectSelectionList<CatalogListWidget.Entry> {
+
+		public CatalogListWidget(Minecraft client, int width, int height, int y, int itemHeight) {
+			super(client, width, height, y, itemHeight);
+		}
+
+		public void setItems(List<CatalogItem> items) {
+			clearEntries();
+			for (CatalogItem item : items) {
+				addEntry(new Entry(item));
+			}
+		}
+
+		public void refresh() {
+			// Trigger re-render of rows
+		}
+
+		public class Entry extends ObjectSelectionList.Entry<Entry> {
+			private final CatalogItem item;
+			private boolean thumbnailRequested = false;
+
+			public Entry(CatalogItem item) {
+				this.item = item;
+			}
+
+			public CatalogItem getItem() {
+				return item;
+			}
+
+			@Override
+			public Component getNarration() {
+				return Component.literal(this.item.name());
+			}
+
+			@Override
+			public void extractContent(GuiGraphicsExtractor context, int mouseX, int mouseY, boolean hovered, float tickProgress) {
+				int entryX = getX();
+				int entryY = getY();
+				int entryWidth = getWidth();
+				int entryHeight = getHeight();
+
+				boolean isSelected = (selectedItem != null && selectedItem.id().equals(this.item.id()));
+				boolean isEquipped = isEquipped(this.item);
+
+				if (isSelected) {
+					context.fill(entryX, entryY, entryX + entryWidth, entryY + entryHeight, 0x40335577);
+					drawStroke(context, entryX, entryY, entryWidth, entryHeight, 0x5566AACC);
+				} else if (hovered) {
+					context.fill(entryX, entryY, entryX + entryWidth, entryY + entryHeight, 0x20FFFFFF);
+				}
+
+				// 1. 2D Thumbnail box from backend (26x26)
+				int thumbX = entryX + 4;
+				int thumbY = entryY + 4;
+				int thumbSize = 26;
+
+				context.fill(thumbX, thumbY, thumbX + thumbSize, thumbY + thumbSize, 0x66111111);
+				drawStroke(context, thumbX, thumbY, thumbSize, thumbSize, isEquipped ? 0x8844FF44 : (isSelected ? 0x8866AACC : 0x44888888));
+
+				Identifier thumbId = Cozmetics.idOf(this.item.id().getNamespace(), "textures/thumbnails/" + this.item.id().getPath());
+				boolean hasThumb = CosmeticTextureManager.getInstance().hasTexture(thumbId);
+				if (!hasThumb && !this.thumbnailRequested) {
+					this.thumbnailRequested = true;
+					assetDownloader.loadThumbnailAsync(this.item);
+				}
+				if (hasThumb) {
+					Identifier activeThumb = CosmeticTextureManager.getInstance().getTexturePath(thumbId, System.currentTimeMillis());
+					context.blit(
+							RenderPipelines.GUI_TEXTURED,
+							activeThumb,
+							thumbX + 1,
+							thumbY + 1,
+							0.0F,
+							0.0F,
+							thumbSize - 2,
+							thumbSize - 2,
+							thumbSize - 2,
+							thumbSize - 2
+					);
+				} else {
+					context.centeredText(font, Component.literal("§8..."), thumbX + thumbSize / 2, thumbY + thumbSize / 2 - 4, 0xFF666666);
+				}
+
+				// 2. Cosmetic Name (with safe width trimming)
+				int textX = thumbX + thumbSize + 6;
+				int btnW = 34;
+				int btnH = 16;
+				int btnX = entryX + entryWidth - btnW - 4;
+				int btnY = entryY + 9;
+
+				int maxTextW = Math.max(30, btnX - textX - 4);
+				String numPrefix = this.item.cosmeticNumber() != null ? ("§9#" + this.item.cosmeticNumber() + " §f") : "";
+				String displayName = numPrefix + this.item.name();
+				if (font.width(displayName) > maxTextW) {
+					displayName = font.plainSubstrByWidth(displayName, maxTextW - 6) + "...";
+				}
+				context.text(
+						font,
+						Component.literal(displayName),
+						textX,
+						entryY + 5,
+						isSelected ? 0xFFFFFFA0 : 0xFFFFFFFF
+				);
+
+				// 3. Category & Status (with safe width trimming)
+				String catTag = "[" + this.item.category().getDisplayName() + "] ";
+				String status = isEquipped ? "§a✔" : (CosmeticRegistry.get(this.item.id()).isPresent() ? "§7●" : "§b☁");
+				String statusLine = "§7" + catTag + status;
+				if (font.width(statusLine) > maxTextW) {
+					statusLine = font.plainSubstrByWidth(statusLine, maxTextW);
+				}
+				context.text(
+						font,
+						Component.literal(statusLine),
+						textX,
+						entryY + 17,
+						0xFFAAAAAA
+				);
+
+				// 4. Compact Equip button at far right
+				int btnBg = isEquipped ? 0xAA442222 : 0xAA224422;
+				int btnBorder = isEquipped ? 0xAAFF5555 : 0xAA55FF55;
+				context.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnBg);
+				drawStroke(context, btnX, btnY, btnW, btnH, btnBorder);
+				context.centeredText(
+						font,
+						Component.literal(isEquipped ? "Off" : "Equip"),
+						btnX + btnW / 2,
+						btnY + 4,
+						isEquipped ? 0xFFFF8888 : 0xFF88FF88
+				);
+			}
+
+			@Override
+			public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+				int entryX = getX();
+				int entryY = getY();
+				int entryWidth = getWidth();
+				int btnW = 34;
+				int btnH = 16;
+				int btnX = entryX + entryWidth - btnW - 4;
+				int btnY = entryY + 9;
+
+				if (event.x() >= btnX && event.x() <= btnX + btnW && event.y() >= btnY && event.y() <= btnY + btnH) {
+					selectItem(this.item);
+					toggleEquipSelected();
+					return true;
+				}
+
+				selectItem(this.item);
+				return true;
+			}
+		}
+	}
+}*/
+//?} else {
+
 import io.github.itsarcn.cozmetics.catalog.CatalogItem;
 import io.github.itsarcn.cozmetics.client.catalog.CosmeticCatalogManager;
 import io.github.itsarcn.cozmetics.client.cosmetic.ClientCosmeticManager;
@@ -740,3 +1319,4 @@ public class CosmeticCatalogScreen extends Screen {
 		}
 	}
 }
+//?}

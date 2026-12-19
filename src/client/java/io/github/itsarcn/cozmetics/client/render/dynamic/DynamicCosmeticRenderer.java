@@ -4,12 +4,314 @@ import io.github.itsarcn.cozmetics.cosmetic.AttachmentSlot;
 import io.github.itsarcn.cozmetics.cosmetic.AttachmentTransform;
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
+import org.jspecify.annotations.Nullable;
+
+//? if >=26.1 {
+/*import com.geckolib.constant.DataTickets;
+import com.geckolib.constant.dataticket.DataTicket;
+import com.geckolib.renderer.GeoObjectRenderer;
+import com.geckolib.renderer.base.GeoRenderState;
+import com.geckolib.renderer.base.RenderPassInfo;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.resources.Identifier;
+
+public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAnimatable, AvatarRenderState, GeoRenderState> {
+	private final Cosmetic cosmetic;
+	private final DynamicCosmeticAnimatable animatable;
+
+	public DynamicCosmeticRenderer(Cosmetic cosmetic) {
+		super(new DynamicCosmeticModel(cosmetic));
+		this.cosmetic = cosmetic;
+		this.animatable = new DynamicCosmeticAnimatable(cosmetic);
+	}
+
+	@Override
+	public long getInstanceId(DynamicCosmeticAnimatable animatable, @Nullable AvatarRenderState relatedObject) {
+		if (relatedObject instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState iso) {
+			return (long) iso.id;
+		}
+		return relatedObject != null ? (long) relatedObject.id : 0L;
+	}
+
+	private static final DataTicket<Boolean> IS_ISOLATED = DataTicket.create("cozmetics_isolated", Boolean.class);
+
+	@Override
+	public void addRenderData(DynamicCosmeticAnimatable animatable, @Nullable AvatarRenderState relatedObject, GeoRenderState renderState, float partialTick) {
+		boolean isThumbnail = (relatedObject instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState iso && iso.isThumbnail());
+		double realTimeTick = isThumbnail ? 0.0 : (System.currentTimeMillis() % 100000000L) / 50.0;
+		renderState.addGeckolibData(DataTickets.TICK, realTimeTick);
+		renderState.addGeckolibData(IS_ISOLATED, relatedObject instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState);
+	}
+
+	@Override
+	public @Nullable RenderType getRenderType(GeoRenderState renderState, Identifier texture) {
+		return RenderTypes.entityCutout(texture);
+	}
+
+	@Override
+	public void adjustRenderPose(RenderPassInfo<GeoRenderState> renderPassInfo) {
+		AttachmentTransform transform = this.cosmetic.getTransform();
+		var poseStack = renderPassInfo.poseStack();
+		boolean isIsolated = Boolean.TRUE.equals(renderPassInfo.getGeckolibData(IS_ISOLATED));
+
+		if (isIsolated) {
+			var bounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(this.cosmetic);
+			poseStack.translate(bounds.centerX(), 1.501F + bounds.centerY(), -bounds.centerZ());
+		} else {
+			poseStack.translate(0.0F, 1.5F, 0.0F);
+		}
+
+		if (transform.scale() != 1.0F) {
+			poseStack.scale(transform.scale(), transform.scale(), transform.scale());
+		}
+		poseStack.scale(-1.0F, -1.0F, 1.0F);
+	}
+
+	public void renderCosmetic(
+			PoseStack matrices,
+			SubmitNodeCollector queue,
+			@Nullable CameraRenderState camera,
+			int light,
+			AvatarRenderState playerState,
+			PlayerModel playerModel
+	) {
+		int effectiveLight = this.cosmetic.getTransform().staticLighting() ? 0x00F000F0 : light;
+		float rawOffsetY = this.cosmetic.getTransform().translateY();
+		float customOffsetY = (Math.abs(rawOffsetY) > 0.0F && Math.abs(rawOffsetY) <= 1.5F) ? rawOffsetY * 16.0F : rawOffsetY;
+		float rawOffsetZ = this.cosmetic.getTransform().translateZ();
+		float customOffsetZ = (Math.abs(rawOffsetZ) > 0.0F && Math.abs(rawOffsetZ) <= 1.5F) ? rawOffsetZ * 16.0F : rawOffsetZ;
+		boolean isFloating = this.cosmetic.getTransform().floating();
+		float hoverBobY = isFloating ? (float) Math.sin(((System.currentTimeMillis() % 2800L) / 2800.0) * (Math.PI * 2.0)) * 0.65F : 0.0F;
+		boolean isIsolated = playerState instanceof io.github.itsarcn.cozmetics.client.render.IsolatedCosmeticRenderState;
+
+		RenderPassInfo.BoneUpdater<GeoRenderState> boneUpdater = (passInfo, snapshots) -> {
+			boolean isAuraOrPet = this.cosmetic.getAttachmentSlot() == AttachmentSlot.PET
+					|| this.cosmetic.getCategory() == CosmeticCategory.PET
+					|| this.cosmetic.getCategory() == CosmeticCategory.AURA;
+			var bounds = io.github.itsarcn.cozmetics.client.render.CosmeticModelBounds.get(this.cosmetic);
+			float torsoClearanceZ = (!isIsolated && !isAuraOrPet
+					&& this.cosmetic.getAttachmentSlot() == AttachmentSlot.BODY
+					&& this.cosmetic.getCategory() != CosmeticCategory.WINGS
+					&& bounds.spanZ() < 0.35F && Math.abs(bounds.centerZ()) < 0.14F)
+					? (bounds.centerZ() >= 0.0F ? 2.5F : -2.5F) : 0.0F;
+
+			snapshots.ifPresent("anchor_head", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else {
+					if (!isFloating) {
+						s.setRotation(
+								s.getRotX() - playerModel.head.xRot - s.getBone().baseRotX(),
+								s.getRotY() - playerModel.head.yRot - s.getBone().baseRotY(),
+								s.getRotZ() + playerModel.head.zRot - s.getBone().baseRotZ()
+						);
+					} else {
+						s.setRotation(
+								s.getRotX() - s.getBone().baseRotX(),
+								s.getRotY() - playerModel.head.yRot - s.getBone().baseRotY(),
+								s.getRotZ() - s.getBone().baseRotZ()
+						);
+					}
+					s.setTranslation(
+							s.getTranslateX() + playerModel.head.x,
+							s.getTranslateY() - playerModel.head.y + customOffsetY + hoverBobY,
+							s.getTranslateZ() + playerModel.head.z + customOffsetZ
+					);
+				}
+			});
+
+			snapshots.ifPresent("anchor_body", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else if (!isAuraOrPet && !isFloating) {
+					s.setRotation(
+							s.getRotX() - playerModel.body.xRot - s.getBone().baseRotX(),
+							s.getRotY() - playerModel.body.yRot - s.getBone().baseRotY(),
+							s.getRotZ() + playerModel.body.zRot - s.getBone().baseRotZ()
+					);
+					s.setTranslation(
+							s.getTranslateX() + playerModel.body.x,
+							s.getTranslateY() - playerModel.body.y + customOffsetY,
+							s.getTranslateZ() + playerModel.body.z + torsoClearanceZ + customOffsetZ
+					);
+				} else {
+					s.setTranslation(
+							s.getTranslateX(),
+							s.getTranslateY() - playerModel.body.y + customOffsetY + hoverBobY,
+							s.getTranslateZ() + playerModel.body.z + customOffsetZ
+					);
+				}
+			});
+
+			snapshots.ifPresent("anchor_leftarm", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else {
+					s.setRotation(
+							s.getRotX() - playerModel.leftArm.xRot - s.getBone().baseRotX(),
+							s.getRotY() - playerModel.leftArm.yRot - s.getBone().baseRotY(),
+							s.getRotZ() + playerModel.leftArm.zRot - s.getBone().baseRotZ()
+					);
+					s.setTranslation(
+							s.getTranslateX() + playerModel.leftArm.x - 5.0F,
+							s.getTranslateY() + playerModel.leftArm.y - 2.0F,
+							s.getTranslateZ() + playerModel.leftArm.z
+					);
+				}
+			});
+			snapshots.ifPresent("anchor_rightarm", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else {
+					s.setRotation(
+							s.getRotX() - playerModel.rightArm.xRot - s.getBone().baseRotX(),
+							s.getRotY() - playerModel.rightArm.yRot - s.getBone().baseRotY(),
+							s.getRotZ() + playerModel.rightArm.zRot - s.getBone().baseRotZ()
+					);
+					s.setTranslation(
+							s.getTranslateX() + playerModel.rightArm.x + 5.0F,
+							s.getTranslateY() + playerModel.rightArm.y - 2.0F,
+							s.getTranslateZ() + playerModel.rightArm.z
+					);
+				}
+			});
+			snapshots.ifPresent("anchor_leftleg", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else {
+					s.setRotation(
+							s.getRotX() - playerModel.leftLeg.xRot - s.getBone().baseRotX(),
+							s.getRotY() - playerModel.leftLeg.yRot - s.getBone().baseRotY(),
+							s.getRotZ() + playerModel.leftLeg.zRot - s.getBone().baseRotZ()
+					);
+					s.setTranslation(
+							s.getTranslateX() + playerModel.leftLeg.x - 1.9F,
+							s.getTranslateY() + playerModel.leftLeg.y - 12.0F,
+							s.getTranslateZ() + playerModel.leftLeg.z
+					);
+				}
+			});
+			snapshots.ifPresent("anchor_rightleg", s -> {
+				if (isIsolated) {
+					s.setRotation(s.getRotX(), s.getRotY(), s.getRotZ());
+					s.setTranslation(s.getTranslateX(), s.getTranslateY(), s.getTranslateZ());
+				} else {
+					s.setRotation(
+							s.getRotX() - playerModel.rightLeg.xRot - s.getBone().baseRotX(),
+							s.getRotY() - playerModel.rightLeg.yRot - s.getBone().baseRotY(),
+							s.getRotZ() + playerModel.rightLeg.zRot - s.getBone().baseRotZ()
+					);
+					s.setTranslation(
+							s.getTranslateX() + playerModel.rightLeg.x + 1.9F,
+							s.getTranslateY() + playerModel.rightLeg.y - 12.0F,
+							s.getTranslateZ() + playerModel.rightLeg.z
+					);
+				}
+			});
+
+			boolean hasAnchorBones = snapshots.get("anchor_head").isPresent()
+					|| snapshots.get("anchor_body").isPresent()
+					|| snapshots.get("anchor_leftarm").isPresent()
+					|| snapshots.get("anchor_rightarm").isPresent()
+					|| snapshots.get("anchor_leftleg").isPresent()
+					|| snapshots.get("anchor_rightleg").isPresent();
+
+			if (!isIsolated && !hasAnchorBones) {
+				var model = passInfo.model();
+				float floorBoostY = bounds.centerY() < 0.85F ? 24.0F : 0.0F;
+				for (var topBone : model.topLevelBones()) {
+					String boneName = topBone.name();
+					snapshots.ifPresent(boneName, s -> {
+						AttachmentSlot slot = this.cosmetic.getAttachmentSlot();
+						CosmeticCategory cat = this.cosmetic.getCategory();
+						if (slot == AttachmentSlot.HEAD || cat == CosmeticCategory.HEADWEAR || cat == CosmeticCategory.FACE) {
+							if (!isFloating) {
+								s.setRotation(
+										s.getRotX() - playerModel.head.xRot - s.getBone().baseRotX(),
+										s.getRotY() - playerModel.head.yRot - s.getBone().baseRotY(),
+										s.getRotZ() + playerModel.head.zRot - s.getBone().baseRotZ()
+								);
+							} else {
+								s.setRotation(
+										s.getRotX() - s.getBone().baseRotX(),
+										s.getRotY() - playerModel.head.yRot - s.getBone().baseRotY(),
+										s.getRotZ() - s.getBone().baseRotZ()
+								);
+							}
+							s.setTranslation(
+									s.getTranslateX() + playerModel.head.x,
+									s.getTranslateY() - playerModel.head.y + floorBoostY + customOffsetY + hoverBobY,
+									s.getTranslateZ() + playerModel.head.z + customOffsetZ
+							);
+						} else if (slot == AttachmentSlot.ARMS || cat == CosmeticCategory.FISTS) {
+							boolean left = boneName.toLowerCase().contains("left");
+							var arm = left ? playerModel.leftArm : playerModel.rightArm;
+							s.setRotation(
+									s.getRotX() - arm.xRot - s.getBone().baseRotX(),
+									s.getRotY() - arm.yRot - s.getBone().baseRotY(),
+									s.getRotZ() + arm.zRot - s.getBone().baseRotZ()
+							);
+							s.setTranslation(
+									s.getTranslateX() + arm.x + (left ? -5.0F : 5.0F),
+									s.getTranslateY() + arm.y - 2.0F + floorBoostY,
+									s.getTranslateZ() + arm.z
+							);
+						} else if (slot == AttachmentSlot.LEGS || cat == CosmeticCategory.BOOTS) {
+							boolean left = boneName.toLowerCase().contains("left");
+							var leg = left ? playerModel.leftLeg : playerModel.rightLeg;
+							s.setRotation(
+									s.getRotX() - leg.xRot - s.getBone().baseRotX(),
+									s.getRotY() - leg.yRot - s.getBone().baseRotY(),
+									s.getRotZ() + leg.zRot - s.getBone().baseRotZ()
+							);
+							s.setTranslation(
+									s.getTranslateX() + leg.x + (left ? -1.9F : 1.9F),
+									s.getTranslateY() + leg.y - 12.0F,
+									s.getTranslateZ() + leg.z
+							);
+						} else if (isAuraOrPet || isFloating) {
+							s.setTranslation(
+									s.getTranslateX(),
+									s.getTranslateY() - playerModel.body.y + (cat == CosmeticCategory.PET ? floorBoostY : 0.0F) + customOffsetY + hoverBobY,
+									s.getTranslateZ() + playerModel.body.z + customOffsetZ
+							);
+						} else {
+							s.setRotation(
+									s.getRotX() - playerModel.body.xRot - s.getBone().baseRotX(),
+									s.getRotY() - playerModel.body.yRot - s.getBone().baseRotY(),
+									s.getRotZ() + playerModel.body.zRot - s.getBone().baseRotZ()
+							);
+							s.setTranslation(
+									s.getTranslateX() + playerModel.body.x,
+									s.getTranslateY() - playerModel.body.y + floorBoostY + customOffsetY,
+									s.getTranslateZ() + playerModel.body.z + torsoClearanceZ + customOffsetZ + (cat == CosmeticCategory.BACK || cat == CosmeticCategory.WINGS ? 2.5F : 0.0F)
+							);
+						}
+					});
+				}
+			}
+		};
+
+		performRenderPass(this.animatable, playerState, matrices, queue, camera, effectiveLight, 0, boneUpdater);
+	}
+}*/
+//?} else {
 import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
-import org.jspecify.annotations.Nullable;
 import software.bernie.geckolib.renderer.GeoObjectRenderer;
 
 //? if >1.21.4 {
@@ -581,4 +883,5 @@ public class DynamicCosmeticRenderer extends GeoObjectRenderer<DynamicCosmeticAn
 		*///?}
 	}
 }
+//?}
 //?}

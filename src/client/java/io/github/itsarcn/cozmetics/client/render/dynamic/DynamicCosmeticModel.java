@@ -1,10 +1,16 @@
 package io.github.itsarcn.cozmetics.client.render.dynamic;
 
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
+//? if >=26.1 {
+/*import com.geckolib.model.GeoModel;
+import com.geckolib.renderer.base.GeoRenderState;
+import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
 import software.bernie.geckolib.model.GeoModel;
 //? if >1.21.4 {
 import software.bernie.geckolib.renderer.base.GeoRenderState;
+//?}
 //?}
 
 /**

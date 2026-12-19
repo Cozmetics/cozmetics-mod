@@ -1,6 +1,12 @@
 package io.github.itsarcn.cozmetics.cosmetic;
 
+import io.github.itsarcn.cozmetics.Cozmetics;
+
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -155,7 +161,7 @@ public record CosmeticDefinition(
 			throw new IllegalArgumentException("Cosmetic JSON missing required fields: id, name, or category");
 		}
 
-		Identifier id = Identifier.of(json.get("id").getAsString());
+		Identifier id = Cozmetics.parseId(json.get("id").getAsString());
 		String name = json.get("name").getAsString();
 		String catStr = json.get("category").getAsString();
 		CosmeticCategory category = CosmeticCategory.valueOf(catStr);
@@ -167,10 +173,10 @@ public record CosmeticDefinition(
 		Builder builder = builder(id, category, name);
 
 		if (json.has("model")) {
-			builder.model(Identifier.of(json.get("model").getAsString()));
+			builder.model(Cozmetics.parseId(json.get("model").getAsString()));
 		}
 		if (json.has("texture")) {
-			builder.texture(Identifier.of(json.get("texture").getAsString()));
+			builder.texture(Cozmetics.parseId(json.get("texture").getAsString()));
 		}
 		if (json.has("texture_frames")) {
 			int frames = json.get("texture_frames").getAsInt();
@@ -178,7 +184,7 @@ public record CosmeticDefinition(
 			builder.textureFrames(frames, dur);
 		}
 		if (json.has("animation")) {
-			Identifier animPath = Identifier.of(json.get("animation").getAsString());
+			Identifier animPath = Cozmetics.parseId(json.get("animation").getAsString());
 			String idleName = json.has("idle_animation") ? json.get("idle_animation").getAsString() : null;
 			builder.animation(animPath, idleName);
 		}

@@ -1,9 +1,15 @@
 package io.github.itsarcn.cozmetics.catalog;
 
+import io.github.itsarcn.cozmetics.Cozmetics;
+
 import com.google.gson.JsonObject;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.network.HttpCosmeticsClient;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -44,7 +50,7 @@ public record CatalogItem(
 		if (idStr.isBlank()) {
 			throw new IllegalArgumentException("Catalogue item missing 'id'");
 		}
-		Identifier id = idStr.contains(":") ? Identifier.of(idStr) : Identifier.of("cozmetics", idStr);
+		Identifier id = idStr.contains(":") ? Cozmetics.parseId(idStr) : Cozmetics.idOf("cozmetics", idStr);
 
 		String name = json.has("name") ? json.get("name").getAsString() : id.getPath();
 		String catStr = json.has("category") ? json.get("category").getAsString().toUpperCase() : "HEADWEAR";

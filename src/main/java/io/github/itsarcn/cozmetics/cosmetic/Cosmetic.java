@@ -1,6 +1,12 @@
 package io.github.itsarcn.cozmetics.cosmetic;
 
+import io.github.itsarcn.cozmetics.Cozmetics;
+
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -68,7 +74,7 @@ public interface Cosmetic {
 		} else {
 			path = path + "_frame_" + frame + ".png";
 		}
-		return Identifier.of(base.getNamespace(), path);
+		return Cozmetics.idOf(base.getNamespace(), path);
 	}
 
 	/**

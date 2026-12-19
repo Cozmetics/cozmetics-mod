@@ -13,7 +13,11 @@ import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticDefinition;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import java.io.IOException;
 import java.net.URI;

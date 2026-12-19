@@ -3,7 +3,11 @@ package io.github.itsarcn.cozmetics;
 import net.fabricmc.api.ModInitializer;
 
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,6 +32,22 @@ public class Cozmetics implements ModInitializer {
 	}
 
 	public static Identifier id(String path) {
-		return Identifier.of(MOD_ID, path);
+		return idOf(MOD_ID, path);
+	}
+
+	public static Identifier idOf(String namespace, String path) {
+		//? if >=26.1 {
+		/*return Identifier.fromNamespaceAndPath(namespace, path);*/
+		//?} else {
+		return Identifier.of(namespace, path);
+		//?}
+	}
+
+	public static Identifier parseId(String full) {
+		//? if >=26.1 {
+		/*return Identifier.parse(full);*/
+		//?} else {
+		return Identifier.of(full);
+		//?}
 	}
 }

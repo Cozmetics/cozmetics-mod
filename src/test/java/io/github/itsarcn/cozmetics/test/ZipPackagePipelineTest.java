@@ -1,6 +1,7 @@
 package io.github.itsarcn.cozmetics.test;
 
 import com.google.gson.JsonObject;
+import io.github.itsarcn.cozmetics.Cozmetics;
 import io.github.itsarcn.cozmetics.cache.CosmeticCacheManager;
 import io.github.itsarcn.cozmetics.catalog.CatalogItem;
 import io.github.itsarcn.cozmetics.client.cosmetic.PlayerCosmeticTracker;
@@ -8,7 +9,11 @@ import io.github.itsarcn.cozmetics.client.pack.CosmeticPackageLoader;
 import io.github.itsarcn.cozmetics.cosmetic.*;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageManifest;
 import io.github.itsarcn.cozmetics.pack.CosmeticPackageValidator;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -98,7 +103,7 @@ public class ZipPackagePipelineTest {
 
 		CosmeticPackageManifest manifest = CosmeticPackageManifest.parse(manifestJson);
 		assertNotNull(manifest);
-		assertEquals(Identifier.of("cozmetics", "blaze_wings"), manifest.id());
+		assertEquals(Cozmetics.idOf("cozmetics", "blaze_wings"), manifest.id());
 		assertEquals("1.2.0", manifest.version());
 		assertEquals("models/wings.geo.json", manifest.modelPath());
 		assertEquals("textures/wings.png", manifest.texturePath());
@@ -280,7 +285,7 @@ public class ZipPackagePipelineTest {
 		);
 
 		assertNotNull(loaded);
-		assertEquals(Identifier.of("cozmetics", "blaze_wings"), loaded.getId());
+		assertEquals(Cozmetics.idOf("cozmetics", "blaze_wings"), loaded.getId());
 		assertEquals("Blaze Wings", loaded.getName());
 		assertEquals(CosmeticCategory.WINGS, loaded.getCategory());
 		assertEquals(AttachmentSlot.BODY, loaded.getAttachmentSlot());
@@ -309,20 +314,20 @@ public class ZipPackagePipelineTest {
 
 		// Initial load
 		CosmeticPackageLoader.loadPackage(zipFile, extractedDir, "Old Hat Name", CosmeticCategory.HEADWEAR, null);
-		assertEquals("Old Hat Name", CosmeticRegistry.get(Identifier.of("cozmetics", "custom_hat")).orElseThrow().getName());
+		assertEquals("Old Hat Name", CosmeticRegistry.get(Cozmetics.idOf("cozmetics", "custom_hat")).orElseThrow().getName());
 
 		// Updating catalogue metadata (name changed to "Royal Crown", category changed to FACE)
 		// without modifying the ZIP or re-extracting:
 		Cosmetic updated = CosmeticPackageLoader.loadFromExtracted(extractedDir, "Royal Crown", CosmeticCategory.FACE);
 		assertEquals("Royal Crown", updated.getName());
 		assertEquals(CosmeticCategory.FACE, updated.getCategory());
-		assertEquals(updated, CosmeticRegistry.get(Identifier.of("cozmetics", "custom_hat")).orElseThrow());
+		assertEquals(updated, CosmeticRegistry.get(Cozmetics.idOf("cozmetics", "custom_hat")).orElseThrow());
 	}
 
 	@Test
 	void testCacheManagerOperationsAndValidation(@TempDir Path tempDir) throws Exception {
 		CosmeticCacheManager cache = new CosmeticCacheManager(tempDir.resolve("cache"));
-		Identifier testId = Identifier.of("cozmetics", "sample_aura");
+		Identifier testId = Cozmetics.idOf("cozmetics", "sample_aura");
 
 		assertFalse(cache.isPackageCachedAndValid(testId, "1.0.0", null));
 
@@ -351,8 +356,8 @@ public class ZipPackagePipelineTest {
 		UUID playerA = UUID.randomUUID();
 		UUID playerB = UUID.randomUUID();
 
-		Identifier wingsId = Identifier.of("cozmetics", "phoenix_wings");
-		Identifier crownId = Identifier.of("cozmetics", "golden_crown");
+		Identifier wingsId = Cozmetics.idOf("cozmetics", "phoenix_wings");
+		Identifier crownId = Cozmetics.idOf("cozmetics", "golden_crown");
 
 		tracker.setPlayerEquipped(playerA, CosmeticCategory.WINGS, wingsId);
 		tracker.setPlayerEquipped(playerB, CosmeticCategory.HEADWEAR, crownId);

@@ -9,7 +9,11 @@ import io.github.itsarcn.cozmetics.cache.CosmeticCacheManager;
 import io.github.itsarcn.cozmetics.catalog.CatalogItem;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 import org.jspecify.annotations.Nullable;
 
 import java.io.IOException;

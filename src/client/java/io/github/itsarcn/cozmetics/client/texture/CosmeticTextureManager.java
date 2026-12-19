@@ -1,12 +1,21 @@
 package io.github.itsarcn.cozmetics.client.texture;
 
 import io.github.itsarcn.cozmetics.Cozmetics;
+//? if >=26.1 {
+/*import net.minecraft.client.Minecraft;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.texture.TextureManager;
 import net.minecraft.resource.Resource;
 import net.minecraft.util.Identifier;
+//?}
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -44,7 +53,11 @@ public final class CosmeticTextureManager implements AutoCloseable {
 		private final int width;
 		private final int height;
 		private final List<Identifier> frameIds;
+		//? if >=26.1 {
+		/*private final List<DynamicTexture> gpuTextures;*/
+		//?} else {
 		private final List<NativeImageBackedTexture> gpuTextures;
+		//?}
 		private final int[] frameDurations;
 		private final int totalDurationMs;
 
@@ -64,10 +77,20 @@ public final class CosmeticTextureManager implements AutoCloseable {
 				this.frameDurations[i] = frame.durationMs();
 				total += frame.durationMs();
 
-				Identifier frameId = Identifier.of(baseId.getNamespace(), baseId.getPath() + "_dyn_f" + i);
+				Identifier frameId = Cozmetics.idOf(baseId.getNamespace(), baseId.getPath() + "_dyn_f" + i);
 				this.frameIds.add(frameId);
 
 				NativeImage frameImage = frame.image();
+				//? if >=26.1 {
+				/*DynamicTexture texture = new DynamicTexture(() -> "Cozmetics_" + frameId, frameImage);
+				this.gpuTextures.add(texture);
+				if (tm != null) {
+					tm.register(frameId, texture);
+					if (i == 0) {
+						tm.register(baseId, texture);
+					}
+				}*/
+				//?} else {
 				//? if <=1.21.4 {
 				/*NativeImageBackedTexture texture = new NativeImageBackedTexture(frameImage);*/
 				//?} else {
@@ -83,6 +106,7 @@ public final class CosmeticTextureManager implements AutoCloseable {
 						tm.registerTexture(baseId, texture);
 					}
 				}
+				//?}
 			}
 			this.totalDurationMs = Math.max(1, total);
 		}
@@ -131,7 +155,11 @@ public final class CosmeticTextureManager implements AutoCloseable {
 
 		@Override
 		public void close() {
+			//? if >=26.1 {
+			/*for (DynamicTexture tex : gpuTextures) {*/
+			//?} else {
 			for (NativeImageBackedTexture tex : gpuTextures) {
+			//?}
 				try {
 					tex.close();
 				} catch (Exception ignored) {}
@@ -167,8 +195,13 @@ public final class CosmeticTextureManager implements AutoCloseable {
 	}
 
 	private TextureEntry loadTextureInternal(Identifier id) {
+		//? if >=26.1 {
+		/*Minecraft client = Minecraft.getInstance();
+		if (client != null && !client.isSameThread()) {*/
+		//?} else {
 		MinecraftClient client = MinecraftClient.getInstance();
 		if (client != null && !client.isOnThread()) {
+		//?}
 			try {
 				return client.submit(() -> createTextureEntryInternal(id, client)).get(15, java.util.concurrent.TimeUnit.SECONDS);
 			} catch (Exception e) {
@@ -178,6 +211,24 @@ public final class CosmeticTextureManager implements AutoCloseable {
 		return createTextureEntryInternal(id, client);
 	}
 
+	//? if >=26.1 {
+	/*private TextureEntry createTextureEntryInternal(Identifier id, Minecraft client) {
+		TextureManager tm = client != null ? client.getTextureManager() : null;
+
+		if (client != null && client.getResourceManager() != null) {
+			try {
+				Optional<Resource> res = client.getResourceManager().getResource(id);
+				if (res.isPresent()) {
+					try (InputStream in = res.get().open()) {
+						DecodedImage decoded = UniversalImageDecoder.decode(in, id.toString());
+						return new TextureEntry(id, decoded, tm);
+					}
+				}
+			} catch (Exception e) {
+				Cozmetics.LOGGER.debug("Resource manager lookup failed for '{}': {}", id, e.getMessage());
+			}
+		}*/
+	//?} else {
 	private TextureEntry createTextureEntryInternal(Identifier id, MinecraftClient client) {
 		TextureManager tm = client != null ? client.getTextureManager() : null;
 
@@ -195,6 +246,7 @@ public final class CosmeticTextureManager implements AutoCloseable {
 				Cozmetics.LOGGER.debug("Resource manager lookup failed for '{}': {}", id, e.getMessage());
 			}
 		}
+	//?}
 
 		// 2. Try reading from classpath
 		String pathInJar = "assets/" + id.getNamespace() + "/" + id.getPath();
@@ -253,14 +305,22 @@ public final class CosmeticTextureManager implements AutoCloseable {
 	 * when {@code textureFrames > 1}.
 	 */
 	public TextureEntry loadFromFile(Identifier id, Path filePath, int textureFrames, int frameDurationMs) throws Exception {
+		//? if >=26.1 {
+		/*Minecraft client = Minecraft.getInstance();*/
+		//?} else {
 		MinecraftClient client = MinecraftClient.getInstance();
+		//?}
 
 		try (InputStream in = Files.newInputStream(filePath)) {
 			DecodedImage decoded = (textureFrames > 1 && filePath.toString().toLowerCase().endsWith(".png"))
 					? decodeVerticalSpritesheet(in, textureFrames, frameDurationMs, filePath.toString())
 					: UniversalImageDecoder.decode(in, filePath.toString());
 
+			//? if >=26.1 {
+			/*if (client != null && !client.isSameThread()) {*/
+			//?} else {
 			if (client != null && !client.isOnThread()) {
+			//?}
 				try {
 					return client.submit(() -> registerLoadedEntry(id, decoded, client.getTextureManager()))
 							.get(15, java.util.concurrent.TimeUnit.SECONDS);
@@ -292,7 +352,9 @@ public final class CosmeticTextureManager implements AutoCloseable {
 				NativeImage frameImg = new NativeImage(NativeImage.Format.RGBA, width, frameHeight, false);
 				for (int y = 0; y < frameHeight; y++) {
 					for (int x = 0; x < width; x++) {
-						//? if <=1.21.4 {
+						//? if >=26.1 {
+						/*frameImg.setPixel(x, y, sheet.getPixel(x, yOff + y));*/
+						//?} else if <=1.21.4 {
 						/*frameImg.setColor(x, y, sheet.getColor(x, yOff + y));*/
 						//?} else {
 						frameImg.setColorArgb(x, y, sheet.getColorArgb(x, yOff + y));

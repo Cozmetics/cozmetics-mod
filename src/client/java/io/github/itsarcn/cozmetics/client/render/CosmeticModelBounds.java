@@ -1,6 +1,16 @@
 package io.github.itsarcn.cozmetics.client.render;
 
 import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
+//? if >=26.1 {
+/*import com.geckolib.cache.GeckoLibResources;
+import com.geckolib.cache.model.BakedGeoModel;
+import com.geckolib.cache.model.GeoBone;
+import com.geckolib.cache.model.GeoQuad;
+import com.geckolib.cache.model.GeoVertex;
+import com.geckolib.cache.model.cuboid.CuboidGeoBone;
+import com.geckolib.cache.model.cuboid.GeoCube;
+import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
 //? if =1.21.11 {
 import software.bernie.geckolib.cache.GeckoLibResources;
@@ -10,6 +20,7 @@ import software.bernie.geckolib.cache.model.GeoQuad;
 import software.bernie.geckolib.cache.model.GeoVertex;
 import software.bernie.geckolib.cache.model.cuboid.CuboidGeoBone;
 import software.bernie.geckolib.cache.model.cuboid.GeoCube;
+//?}
 //?}
 
 import java.util.Map;
@@ -49,7 +60,7 @@ public record CosmeticModelBounds(
 	}
 
 	private static CosmeticModelBounds compute(Cosmetic cosmetic) {
-		//? if =1.21.11 {
+		//? if >=1.21.11 {
 		try {
 			if (GeckoLibResources.getBakedModels() != null) {
 				BakedGeoModel bakedModel = GeckoLibResources.getBakedModels().getModel(cosmetic.getModelPath());
@@ -69,7 +80,7 @@ public record CosmeticModelBounds(
 		return defaultForSlot(cosmetic);
 	}
 
-	//? if =1.21.11 {
+	//? if >=1.21.11 {
 	public static CosmeticModelBounds fromBakedModel(BakedGeoModel model) {
 		float minX = Float.POSITIVE_INFINITY;
 		float maxX = Float.NEGATIVE_INFINITY;

@@ -11,7 +11,11 @@ import io.github.itsarcn.cozmetics.cosmetic.Cosmetic;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticCategory;
 import io.github.itsarcn.cozmetics.cosmetic.CosmeticRegistry;
 import net.fabricmc.loader.api.FabricLoader;
+//? if >=26.1 {
+/*import net.minecraft.resources.Identifier;*/
+//?} else {
 import net.minecraft.util.Identifier;
+//?}
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -84,7 +88,7 @@ public class ClientCosmeticManager {
 		if (config.hiddenCosmetics != null) {
 			for (String idStr : config.hiddenCosmetics) {
 				try {
-					this.hiddenCosmetics.add(Identifier.of(idStr));
+					this.hiddenCosmetics.add(Cozmetics.parseId(idStr));
 				} catch (Exception ignored) {
 				}
 			}
@@ -106,7 +110,7 @@ public class ClientCosmeticManager {
 				if (!category.isEnabled()) {
 					continue;
 				}
-				Identifier id = Identifier.of(entry.getValue());
+				Identifier id = Cozmetics.parseId(entry.getValue());
 				Optional<Cosmetic> cosmeticOpt = CosmeticRegistry.get(id);
 				if (cosmeticOpt.isPresent()) {
 					Cosmetic cosmetic = cosmeticOpt.get();
@@ -413,6 +417,17 @@ public class ClientCosmeticManager {
 
 	public void syncLocalEquippedToRemoteAsync() {
 		try {
+			//? if >=26.1 {
+			/*net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+			if (mc == null) return;
+			UUID activeUuid = mc.player != null
+					? mc.player.getUUID()
+					: (mc.getUser() != null ? mc.getUser().getProfileId() : null);
+			if (activeUuid == null) return;
+			String username = mc.player != null
+					? mc.player.getName().getString()
+					: (mc.getUser() != null ? mc.getUser().getName() : "Player");*/
+			//?} else {
 			net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
 			if (mc == null) return;
 			UUID activeUuid = mc.player != null
@@ -422,6 +437,7 @@ public class ClientCosmeticManager {
 			String username = mc.player != null
 					? mc.player.getName().getString()
 					: (mc.getSession() != null ? mc.getSession().getUsername() : "Player");
+			//?}
 			String token;
 			Map<CosmeticCategory, String> snapshot;
 			synchronized (this) {
