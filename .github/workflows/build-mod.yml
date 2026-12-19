@@ -97,7 +97,11 @@ jobs:
 
           for ver in "${VERSIONS[@]}"; do
             echo "::group::Building Cozmetics for Minecraft $ver"
-            if ./gradlew ":$ver:remapJar" --stacktrace --no-daemon; then
+            TASK="remapJar"
+            if [[ "$ver" == 26.* ]]; then
+              TASK="jar"
+            fi
+            if ./gradlew ":$ver:$TASK" --stacktrace --no-daemon; then
               echo ">>> Successfully built $ver"
             else
               echo "::warning::Build for $ver failed"
