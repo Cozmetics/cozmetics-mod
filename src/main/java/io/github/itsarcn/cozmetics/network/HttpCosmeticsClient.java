@@ -46,9 +46,23 @@ import java.util.concurrent.Executors;
  */
 public class HttpCosmeticsClient {
 	public static final boolean USE_LOCALHOST = false;
-	public static final String PRODUCTION_API_URL = "https://cozmetics.arcn.online";
-	public static final String LOCALHOST_API_URL = "http://localhost:3001";
-	public static final String DEFAULT_API_BASE_URL = USE_LOCALHOST ? LOCALHOST_API_URL : PRODUCTION_API_URL;
+	public static final String PRODUCTION_API_URL;
+	public static final String LOCALHOST_API_URL;
+	public static final String DEFAULT_API_BASE_URL;
+	public static final String API_BASE_URL;
+
+	static {
+		PRODUCTION_API_URL = "https://cozmetics.arcn.online";
+		LOCALHOST_API_URL = "http://localhost:3001";
+		DEFAULT_API_BASE_URL = USE_LOCALHOST ? LOCALHOST_API_URL : PRODUCTION_API_URL;
+
+		String configured = System.getProperty("cozmetics.api_url");
+		if (configured == null || configured.isBlank()) {
+			configured = System.getenv("COZMETICS_API_URL");
+		}
+		String resolved = (configured == null || configured.isBlank()) ? DEFAULT_API_BASE_URL : configured;
+		API_BASE_URL = resolved.replaceAll("/+$", "");
+	}
 
 	private static HttpCosmeticsClient instance;
 
@@ -65,14 +79,6 @@ public class HttpCosmeticsClient {
 
 	public static synchronized HttpCosmeticsClient getInstance() {
 		if (instance == null) {
-			String url = System.getProperty("cozmetics.api_url");
-			if (url == null || url.isBlank()) {
-				url = System.getenv("COZMETICS_API_URL");
-			}
-			if (url == null || url.isBlank()) {
-				url = DEFAULT_API_BASE_URL;
-			}
-
 			Path cache;
 			try {
 				cache = FabricLoader.getInstance().getGameDir().resolve(".cozmetics-cache");
@@ -80,9 +86,34 @@ public class HttpCosmeticsClient {
 				cache = Path.of("build/tmp/cozmetics-cache");
 			}
 
-			instance = new HttpCosmeticsClient(url, cache);
+			instance = new HttpCosmeticsClient(API_BASE_URL, cache);
 		}
 		return instance;
+	}
+
+	/**
+	 * Resolves a relative path or production URL against the active API base URL.
+	 */
+	public static String resolveUrl(String rawUrl) {
+		if (rawUrl == null || rawUrl.isBlank()) {
+			return rawUrl;
+		}
+		String activeBase = API_BASE_URL;
+		if (instance != null) {
+			activeBase = instance.getBaseUrl();
+		}
+		if (rawUrl.startsWith("/")) {
+			return activeBase + rawUrl;
+		}
+		if (!activeBase.equals(PRODUCTION_API_URL)) {
+			int schemeEnd = PRODUCTION_API_URL.indexOf("://");
+			String prodHost = schemeEnd >= 0 ? PRODUCTION_API_URL.substring(schemeEnd + 3) : PRODUCTION_API_URL;
+			int hostIdx = rawUrl.indexOf("://" + prodHost);
+			if (hostIdx >= 0) {
+				return activeBase + rawUrl.substring(hostIdx + 3 + prodHost.length());
+			}
+		}
+		return rawUrl;
 	}
 
 	public HttpCosmeticsClient(String baseUrl, Path cacheDir) {

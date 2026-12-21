@@ -86,9 +86,12 @@ public class CosmeticCatalogScreen extends Screen {
 		int contentH = this.contentBottom - this.contentTop;
 
 		int availableW = this.width - (margin * 4);
-		this.colLeftW = (int) (availableW * 0.33f);
-		this.colRightW = (int) (availableW * 0.20f);
-		this.colMidW = availableW - this.colLeftW - this.colRightW;
+		this.colRightW = Math.max(66, Math.min(110, (int) (availableW * 0.20f)));
+		this.colLeftW = Math.max(90, Math.min(280, (int) (availableW * 0.32f)));
+		this.colMidW = Math.max(120, availableW - this.colLeftW - this.colRightW);
+		if (this.colLeftW + this.colMidW + this.colRightW > availableW) {
+			this.colLeftW = Math.max(70, availableW - this.colMidW - this.colRightW);
+		}
 
 		this.colLeftX = margin;
 		this.colMidX = this.colLeftX + this.colLeftW + margin;
@@ -126,10 +129,11 @@ public class CosmeticCatalogScreen extends Screen {
 		this.listWidget.updateSizeAndPosition(this.colMidW, listH, this.colMidX, listTop);
 		addRenderableWidget(this.listWidget);
 
-		// 3. Right Column: Category Filter Buttons
+		// 3. Right Column: Category Filter Buttons (dynamically sized to fit height)
+		int catCount = 1 + CosmeticCategory.values().length;
+		int btnSpacing = Math.max(12, Math.min(22, contentH / Math.max(1, catCount)));
+		int btnH = Math.max(11, Math.min(18, btnSpacing - 2));
 		int btnY = this.contentTop;
-		int btnH = 18;
-		int btnSpacing = 20;
 
 		Button allBtn = Button.builder(
 				Component.literal(this.activeCategory == null ? "§e▶ All" : "All"),
@@ -149,16 +153,22 @@ public class CosmeticCatalogScreen extends Screen {
 			btnY += btnSpacing;
 		}
 
-		// 4. Bottom Footer Controls
+		// 4. Bottom Footer Controls (responsive widths so buttons never collide)
 		int footerY = this.height - 26;
+		int footerGap = 6;
+		int totalFooterW = this.width - (margin * 2);
+		int backW = Math.min(80, Math.max(46, (int) (totalFooterW * 0.16f)));
+		int refreshW = Math.min(80, Math.max(54, (int) (totalFooterW * 0.17f)));
+		int othersW = Math.min(96, Math.max(66, (int) (totalFooterW * 0.21f)));
+		int actionW = Math.min(120, Math.max(64, totalFooterW - backW - refreshW - othersW - (footerGap * 3)));
 
 		Button backBtn = Button.builder(Component.literal("Back"), btn -> onClose())
-				.bounds(margin, footerY, 80, 20)
+				.bounds(margin, footerY, backW, 20)
 				.build();
 		addRenderableWidget(backBtn);
 
-		Button refreshBtn = Button.builder(Component.literal("↻ Refresh"), btn -> refreshCatalog())
-				.bounds(margin + 86, footerY, 80, 20)
+		Button refreshBtn = Button.builder(Component.literal("Refresh"), btn -> refreshCatalog())
+				.bounds(margin + backW + footerGap, footerY, refreshW, 20)
 				.build();
 		addRenderableWidget(refreshBtn);
 
@@ -168,14 +178,14 @@ public class CosmeticCatalogScreen extends Screen {
 					ClientCosmeticManager.getInstance().toggleShowOtherPlayers();
 					btn.setMessage(Component.literal(getOthersToggleLabel()));
 				}
-		).bounds(margin + 172, footerY, 96, 20).build();
+		).bounds(margin + backW + refreshW + (footerGap * 2), footerY, othersW, 20).build();
 		addRenderableWidget(othersBtn);
 
 		// Action button on bottom right: Equip / Unequip selected cosmetic
 		Button actionBtn = Button.builder(
 				Component.literal(getSelectedActionLabel()),
 				btn -> toggleEquipSelected()
-		).bounds(this.width - margin - 120, footerY, 120, 20).build();
+		).bounds(this.width - margin - actionW, footerY, actionW, 20).build();
 		addRenderableWidget(actionBtn);
 
 		// Populate catalogue items
@@ -298,16 +308,24 @@ public class CosmeticCatalogScreen extends Screen {
 			String numPrefix = this.selectedItem.cosmeticNumber() != null ? ("#" + this.selectedItem.cosmeticNumber() + " ") : "";
 			String name = numPrefix + this.selectedItem.name();
 			if (this.font.width(name) > previewW - 8) {
-				name = this.font.plainSubstrByWidth(name, previewW - 12) + "...";
+				name = this.font.plainSubstrByWidth(name, Math.max(10, previewW - 14)) + "...";
 			}
 			context.text(this.font, Component.literal("§l" + name), textX, textY, 0xFFFFFFFF);
-			context.text(this.font, Component.literal("§7Category: §f" + this.selectedItem.category().getDisplayName()), textX, textY + 11, 0xFFAAAAAA);
-			context.text(this.font, Component.literal("§7By: §e" + this.selectedItem.author()), textX, textY + 22, 0xFF888888);
+			String catLine = "Category: " + this.selectedItem.category().getDisplayName();
+			if (this.font.width(catLine) > previewW - 8) {
+				catLine = this.font.plainSubstrByWidth(catLine, Math.max(10, previewW - 14)) + "...";
+			}
+			context.text(this.font, Component.literal("§7" + catLine), textX, textY + 11, 0xFFAAAAAA);
+			String authorLine = "By: " + this.selectedItem.author();
+			if (this.font.width(authorLine) > previewW - 8) {
+				authorLine = this.font.plainSubstrByWidth(authorLine, Math.max(10, previewW - 14)) + "...";
+			}
+			context.text(this.font, Component.literal("§7" + authorLine), textX, textY + 22, 0xFF888888);
 
 			if (!this.selectedItem.description().isBlank()) {
 				String desc = this.selectedItem.description();
 				if (this.font.width(desc) > previewW - 8) {
-					desc = this.font.plainSubstrByWidth(desc, previewW - 12) + "...";
+					desc = this.font.plainSubstrByWidth(desc, Math.max(10, previewW - 14)) + "...";
 				}
 				context.text(this.font, Component.literal("§8" + desc), textX, textY + 33, 0xFF777777);
 			}
@@ -367,9 +385,19 @@ public class CosmeticCatalogScreen extends Screen {
 				this.previewBottom - 2
 		);
 
+		String orbitHint = "Drag to Rotate 360° • Scroll Zoom";
+		if (this.font.width(orbitHint) > previewW - 10) {
+			orbitHint = "Drag to Rotate • Scroll Zoom";
+		}
+		if (this.font.width(orbitHint) > previewW - 10) {
+			orbitHint = "Drag to Rotate";
+		}
+		if (this.font.width(orbitHint) > previewW - 10) {
+			orbitHint = "360° Drag";
+		}
 		context.centeredText(
 				this.font,
-				Component.literal("§8◀ Drag to Rotate 360° • Scroll Zoom ▶"),
+				Component.literal("§8" + orbitHint),
 				this.previewLeft + previewW / 2,
 				this.previewBottom - 12,
 				0xFF555555
@@ -426,6 +454,21 @@ public class CosmeticCatalogScreen extends Screen {
 
 		public CatalogListWidget(Minecraft client, int width, int height, int y, int itemHeight) {
 			super(client, width, height, y, itemHeight);
+		}
+
+		@Override
+		public int getRowLeft() {
+			return this.getX() + 2;
+		}
+
+		@Override
+		public int getRowWidth() {
+			return Math.max(80, this.getWidth() - 10);
+		}
+
+		@Override
+		protected int scrollBarX() {
+			return this.getX() + this.getWidth() - 6;
 		}
 
 		public void setItems(List<CatalogItem> items) {
@@ -677,9 +720,12 @@ public class CosmeticCatalogScreen extends Screen {
 		// Center: Cosmetic Cards List (~46%)
 		// Right: Category Filter Buttons (~20%)
 		int availableW = this.width - (margin * 4);
-		this.colLeftW = (int) (availableW * 0.33f);
-		this.colRightW = (int) (availableW * 0.20f);
-		this.colMidW = availableW - this.colLeftW - this.colRightW;
+		this.colRightW = Math.max(66, Math.min(110, (int) (availableW * 0.20f)));
+		this.colLeftW = Math.max(90, Math.min(280, (int) (availableW * 0.32f)));
+		this.colMidW = Math.max(120, availableW - this.colLeftW - this.colRightW);
+		if (this.colLeftW + this.colMidW + this.colRightW > availableW) {
+			this.colLeftW = Math.max(70, availableW - this.colMidW - this.colRightW);
+		}
 
 		this.colLeftX = margin;
 		this.colMidX = this.colLeftX + this.colLeftW + margin;
@@ -717,10 +763,11 @@ public class CosmeticCatalogScreen extends Screen {
 		this.listWidget.setDimensionsAndPosition(this.colMidW, listH, this.colMidX, listTop);
 		addDrawableChild(this.listWidget);
 
-		// 3. Right Column: Category Filter Buttons
+		// 3. Right Column: Category Filter Buttons (dynamically sized to fit height)
+		int catCount = 1 + CosmeticCategory.values().length;
+		int btnSpacing = Math.max(12, Math.min(22, contentH / Math.max(1, catCount)));
+		int btnH = Math.max(11, Math.min(18, btnSpacing - 2));
 		int btnY = this.contentTop;
-		int btnH = 18;
-		int btnSpacing = 20;
 
 		ButtonWidget allBtn = ButtonWidget.builder(
 				Text.literal(this.activeCategory == null ? "§e▶ All" : "All"),
@@ -740,16 +787,22 @@ public class CosmeticCatalogScreen extends Screen {
 			btnY += btnSpacing;
 		}
 
-		// 4. Bottom Footer Controls
+		// 4. Bottom Footer Controls (responsive widths so buttons never collide)
 		int footerY = this.height - 26;
+		int footerGap = 6;
+		int totalFooterW = this.width - (margin * 2);
+		int backW = Math.min(80, Math.max(46, (int) (totalFooterW * 0.16f)));
+		int refreshW = Math.min(80, Math.max(54, (int) (totalFooterW * 0.17f)));
+		int othersW = Math.min(96, Math.max(66, (int) (totalFooterW * 0.21f)));
+		int actionW = Math.min(120, Math.max(64, totalFooterW - backW - refreshW - othersW - (footerGap * 3)));
 
 		ButtonWidget backBtn = ButtonWidget.builder(Text.literal("Back"), btn -> close())
-				.dimensions(margin, footerY, 80, 20)
+				.dimensions(margin, footerY, backW, 20)
 				.build();
 		addDrawableChild(backBtn);
 
-		ButtonWidget refreshBtn = ButtonWidget.builder(Text.literal("↻ Refresh"), btn -> refreshCatalog())
-				.dimensions(margin + 86, footerY, 80, 20)
+		ButtonWidget refreshBtn = ButtonWidget.builder(Text.literal("Refresh"), btn -> refreshCatalog())
+				.dimensions(margin + backW + footerGap, footerY, refreshW, 20)
 				.build();
 		addDrawableChild(refreshBtn);
 
@@ -759,14 +812,14 @@ public class CosmeticCatalogScreen extends Screen {
 					ClientCosmeticManager.getInstance().toggleShowOtherPlayers();
 					btn.setMessage(Text.literal(getOthersToggleLabel()));
 				}
-		).dimensions(margin + 172, footerY, 96, 20).build();
+		).dimensions(margin + backW + refreshW + (footerGap * 2), footerY, othersW, 20).build();
 		addDrawableChild(othersBtn);
 
 		// Action button on bottom right: Equip / Unequip selected cosmetic
 		ButtonWidget actionBtn = ButtonWidget.builder(
 				Text.literal(getSelectedActionLabel()),
 				btn -> toggleEquipSelected()
-		).dimensions(this.width - margin - 120, footerY, 120, 20).build();
+		).dimensions(this.width - margin - actionW, footerY, actionW, 20).build();
 		addDrawableChild(actionBtn);
 
 		// Populate catalogue items
@@ -897,16 +950,24 @@ public class CosmeticCatalogScreen extends Screen {
 			String numPrefix = this.selectedItem.cosmeticNumber() != null ? ("#" + this.selectedItem.cosmeticNumber() + " ") : "";
 			String name = numPrefix + this.selectedItem.name();
 			if (this.textRenderer.getWidth(name) > previewW - 8) {
-				name = this.textRenderer.trimToWidth(name, previewW - 12) + "...";
+				name = this.textRenderer.trimToWidth(name, Math.max(10, previewW - 14)) + "...";
 			}
 			context.drawTextWithShadow(this.textRenderer, Text.literal("§l" + name), textX, textY, 0xFFFFFFFF);
-			context.drawTextWithShadow(this.textRenderer, Text.literal("§7Category: §f" + this.selectedItem.category().getDisplayName()), textX, textY + 11, 0xFFAAAAAA);
-			context.drawTextWithShadow(this.textRenderer, Text.literal("§7By: §e" + this.selectedItem.author()), textX, textY + 22, 0xFF888888);
+			String catLine = "Category: " + this.selectedItem.category().getDisplayName();
+			if (this.textRenderer.getWidth(catLine) > previewW - 8) {
+				catLine = this.textRenderer.trimToWidth(catLine, Math.max(10, previewW - 14)) + "...";
+			}
+			context.drawTextWithShadow(this.textRenderer, Text.literal("§7" + catLine), textX, textY + 11, 0xFFAAAAAA);
+			String authorLine = "By: " + this.selectedItem.author();
+			if (this.textRenderer.getWidth(authorLine) > previewW - 8) {
+				authorLine = this.textRenderer.trimToWidth(authorLine, Math.max(10, previewW - 14)) + "...";
+			}
+			context.drawTextWithShadow(this.textRenderer, Text.literal("§7" + authorLine), textX, textY + 22, 0xFF888888);
 
 			if (!this.selectedItem.description().isBlank()) {
 				String desc = this.selectedItem.description();
 				if (this.textRenderer.getWidth(desc) > previewW - 8) {
-					desc = this.textRenderer.trimToWidth(desc, previewW - 12) + "...";
+					desc = this.textRenderer.trimToWidth(desc, Math.max(10, previewW - 14)) + "...";
 				}
 				context.drawTextWithShadow(this.textRenderer, Text.literal("§8" + desc), textX, textY + 33, 0xFF777777);
 			}
@@ -969,10 +1030,20 @@ public class CosmeticCatalogScreen extends Screen {
 				this.previewBottom - 2
 		);
 
-		// Orbit hint
+		// Orbit hint (adaptive to preview box width)
+		String orbitHint = "Drag to Rotate 360° • Scroll Zoom";
+		if (this.textRenderer.getWidth(orbitHint) > previewW - 10) {
+			orbitHint = "Drag to Rotate • Scroll Zoom";
+		}
+		if (this.textRenderer.getWidth(orbitHint) > previewW - 10) {
+			orbitHint = "Drag to Rotate";
+		}
+		if (this.textRenderer.getWidth(orbitHint) > previewW - 10) {
+			orbitHint = "360° Drag";
+		}
 		context.drawCenteredTextWithShadow(
 				this.textRenderer,
-				Text.literal("§8◀ Drag to Rotate 360° • Scroll Zoom ▶"),
+				Text.literal("§8" + orbitHint),
 				this.previewLeft + previewW / 2,
 				this.previewBottom - 12,
 				0xFF555555
@@ -1121,6 +1192,21 @@ public class CosmeticCatalogScreen extends Screen {
 
 		public CatalogListWidget(MinecraftClient client, int width, int height, int y, int itemHeight) {
 			super(client, width, height, y, itemHeight);
+		}
+
+		@Override
+		public int getRowLeft() {
+			return this.getX() + 2;
+		}
+
+		@Override
+		public int getRowWidth() {
+			return Math.max(80, this.getWidth() - 10);
+		}
+
+		@Override
+		protected int getScrollbarX() {
+			return this.getX() + this.getWidth() - 6;
 		}
 
 		public void setItems(List<CatalogItem> items) {

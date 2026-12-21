@@ -70,9 +70,10 @@ public class CosmeticsScreen extends Screen {
 		int margin = 10;
 		int headerHeight = 36;
 
-		int previewAreaWidth = (int) (this.width * 0.58f) - (margin * 2);
+		int rightPanelWidth = Math.max(165, Math.min(280, (int) (this.width * 0.42f) - margin));
+		rightPanelWidth = Math.min(rightPanelWidth, Math.max(120, this.width - 110));
+		int previewAreaWidth = Math.max(80, this.width - rightPanelWidth - (margin * 3));
 		int rightPanelX = margin + previewAreaWidth + margin;
-		int rightPanelWidth = this.width - rightPanelX - margin;
 
 		this.previewLeft = margin;
 		this.previewTop = headerHeight;
@@ -174,9 +175,16 @@ public class CosmeticsScreen extends Screen {
 
 		// 2. Draw Title and Subtitle with solid alpha (0xFF)
 		context.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFA0);
+		String subtitle = "Drag to orbit 360° • Scroll to zoom • Click cosmetic to toggle";
+		if (this.font.width(subtitle) > this.width - 16) {
+			subtitle = "Drag to orbit • Scroll to zoom • Click to toggle";
+		}
+		if (this.font.width(subtitle) > this.width - 16) {
+			subtitle = "Drag to orbit • Click to toggle";
+		}
 		context.centeredText(
 				this.font,
-				Component.literal("Drag to orbit 360° • Scroll to zoom • Click cosmetic to toggle"),
+				Component.literal(subtitle),
 				this.width / 2,
 				20,
 				0xFF888888
@@ -196,10 +204,17 @@ public class CosmeticsScreen extends Screen {
 				this.previewTop + 8,
 				0xFFBBBBBB
 		);
-		context.text(
+		String orbitHint = "◀ 360° Orbit (Drag to rotate) ▶";
+		if (this.font.width(orbitHint) > previewWidth - 16) {
+			orbitHint = "Drag to rotate 360°";
+		}
+		if (this.font.width(orbitHint) > previewWidth - 16) {
+			orbitHint = "Drag to rotate";
+		}
+		context.centeredText(
 				this.font,
-				Component.literal("◀ 360° Orbit (Drag to rotate) ▶"),
-				this.previewLeft + 8,
+				Component.literal(orbitHint),
+				this.previewLeft + previewWidth / 2,
 				this.previewBottom - 16,
 				0xFF666666
 		);
@@ -366,6 +381,21 @@ public class CosmeticsScreen extends Screen {
 			super(client, width, height, y, itemHeight);
 		}
 
+		@Override
+		public int getRowLeft() {
+			return this.getX() + 2;
+		}
+
+		@Override
+		public int getRowWidth() {
+			return Math.max(80, this.getWidth() - 10);
+		}
+
+		@Override
+		protected int scrollBarX() {
+			return this.getX() + this.getWidth() - 6;
+		}
+
 		public void refresh() {
 			clearEntries();
 			List<Cosmetic> equipped = ClientCosmeticManager.getInstance().getAllEquipped();
@@ -454,22 +484,31 @@ public class CosmeticsScreen extends Screen {
 				drawStroke(context, soloX, soloY, soloW, soloH, 0xAA5588AA);
 				context.centeredText(font, Component.literal("Solo"), soloX + soloW / 2, soloY + 4, 0xFF99CCEE);
 
-				// 4. Cosmetic Name beside thumbnail
+				// 4. Cosmetic Name beside thumbnail (safely trimmed before Solo button)
 				int textX = thumbX + thumbSize + 6;
+				int maxTextW = Math.max(20, soloX - textX - 4);
+				String displayName = this.cosmetic.getName();
+				if (font.width(displayName) > maxTextW) {
+					displayName = font.plainSubstrByWidth(displayName, Math.max(10, maxTextW - 6)) + "...";
+				}
 				context.text(
 						font,
-						Component.literal(this.cosmetic.getName()),
+						Component.literal(displayName),
 						textX,
 						entryY + 4,
 						isVisible ? 0xFFFFFFFF : 0xFF888888
 				);
 
-				// 5. Category tag + Visibility indicator
+				// 5. Category tag + Visibility indicator (safely trimmed)
 				String status = isVisible ? "§a● Shown" : "§c○ Hidden";
 				String categoryTag = "§7[" + this.cosmetic.getCategory().getDisplayName() + "] ";
+				String statusLine = categoryTag + status;
+				if (font.width(statusLine) > maxTextW) {
+					statusLine = font.width(status) <= maxTextW ? status : (isVisible ? "§a●" : "§c○");
+				}
 				context.text(
 						font,
-						Component.literal(categoryTag + status),
+						Component.literal(statusLine),
 						textX,
 						entryY + 16,
 						isVisible ? 0xFFAAAAAA : 0xFF666666
@@ -575,14 +614,14 @@ public class CosmeticsScreen extends Screen {
 	protected void init() {
 		super.init();
 
-		// Responsive layout: 3D Preview takes ~60% of width on left, list & controls take ~40% on right
+		// Responsive layout: balanced preview and right panel across all GUI scales
 		int margin = 10;
 		int headerHeight = 36;
-		int footerHeight = 36;
 
-		int previewAreaWidth = (int) (this.width * 0.58f) - (margin * 2);
+		int rightPanelWidth = Math.max(165, Math.min(280, (int) (this.width * 0.42f) - margin));
+		rightPanelWidth = Math.min(rightPanelWidth, Math.max(120, this.width - 110));
+		int previewAreaWidth = Math.max(80, this.width - rightPanelWidth - (margin * 3));
 		int rightPanelX = margin + previewAreaWidth + margin;
-		int rightPanelWidth = this.width - rightPanelX - margin;
 
 		this.previewLeft = margin;
 		this.previewTop = headerHeight;
@@ -703,10 +742,17 @@ public class CosmeticsScreen extends Screen {
 				this.previewTop + 8,
 				0xFFBBBBBB
 		);
-		context.drawTextWithShadow(
+		String orbitHint = "◀ 360° Orbit (Drag to rotate) ▶";
+		if (this.textRenderer.getWidth(orbitHint) > previewWidth - 16) {
+			orbitHint = "Drag to rotate 360°";
+		}
+		if (this.textRenderer.getWidth(orbitHint) > previewWidth - 16) {
+			orbitHint = "Drag to rotate";
+		}
+		context.drawCenteredTextWithShadow(
 				this.textRenderer,
-				Text.literal("◀ 360° Orbit (Drag to rotate) ▶"),
-				this.previewLeft + 8,
+				Text.literal(orbitHint),
+				this.previewLeft + previewWidth / 2,
 				this.previewBottom - 16,
 				0xFF666666
 		);
@@ -1008,6 +1054,21 @@ public class CosmeticsScreen extends Screen {
 			super(client, width, height, y, itemHeight);
 		}
 
+		@Override
+		public int getRowLeft() {
+			return this.getX() + 2;
+		}
+
+		@Override
+		public int getRowWidth() {
+			return Math.max(80, this.getWidth() - 10);
+		}
+
+		@Override
+		protected int getScrollbarX() {
+			return this.getX() + this.getWidth() - 6;
+		}
+
 		public void refresh() {
 			clearEntries();
 			List<Cosmetic> equipped = ClientCosmeticManager.getInstance().getAllEquipped();
@@ -1117,22 +1178,31 @@ public class CosmeticsScreen extends Screen {
 				drawStroke(context, soloX, soloY, soloW, soloH, 0xAA5588AA);
 				context.drawCenteredTextWithShadow(textRenderer, Text.literal("Solo"), soloX + soloW / 2, soloY + 4, 0xFF99CCEE);
 
-				// 4. Cosmetic Name beside thumbnail (solid alpha 0xFF)
+				// 4. Cosmetic Name beside thumbnail (safely trimmed before Solo button)
 				int textX = thumbX + thumbSize + 6;
+				int maxTextW = Math.max(20, soloX - textX - 4);
+				String displayName = this.cosmetic.getName();
+				if (textRenderer.getWidth(displayName) > maxTextW) {
+					displayName = textRenderer.trimToWidth(displayName, Math.max(10, maxTextW - 6)) + "...";
+				}
 				context.drawTextWithShadow(
 						textRenderer,
-						Text.literal(this.cosmetic.getName()),
+						Text.literal(displayName),
 						textX,
 						entryY + 4,
 						isVisible ? 0xFFFFFFFF : 0xFF888888
 				);
 
-				// 5. Category tag + Visibility indicator (solid alpha 0xFF)
+				// 5. Category tag + Visibility indicator (safely trimmed)
 				String status = isVisible ? "§a● Shown" : "§c○ Hidden";
 				String categoryTag = "§7[" + this.cosmetic.getCategory().getDisplayName() + "] ";
+				String statusLine = categoryTag + status;
+				if (textRenderer.getWidth(statusLine) > maxTextW) {
+					statusLine = textRenderer.getWidth(status) <= maxTextW ? status : (isVisible ? "§a●" : "§c○");
+				}
 				context.drawTextWithShadow(
 						textRenderer,
-						Text.literal(categoryTag + status),
+						Text.literal(statusLine),
 						textX,
 						entryY + 16,
 						isVisible ? 0xFFAAAAAA : 0xFF666666
